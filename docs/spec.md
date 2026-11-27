@@ -38,8 +38,8 @@ Both jelk repositories are private. A user must have read access and a GitHub co
 | S9 | Demo mode: no CI. The owner runs `jelk_check.py` by hand. | Owner decision 2026-11-27. |
 | S10 | Registry-side packages: an entry can carry the manifest itself (`registry/manifests/` holds the source). The package repository then needs no `jelk.json`, no meta tag and no `Jelk-package` line. `tag` is optional; the commit pin and the file hashes stay. | Owner decision: package repositories stay unchanged. |
 | S11 | Skills are identified by a normalized digest (`entry.skill.digest`): name, description and body, without quote and line-end differences. | Live test: a saved skill differs in bytes from its source. |
-| S12 | `client.json` is removed. jelk is the package `jelk` (skill and store page). The name `jelk` is reserved; only the registry owner uses it. P1 does not apply to the package `jelk`. | Self-update is a normal package update. |
-| S13 | The jelk store page reads the document `jelk/state` from its database. The skill writes it with the output of `jelk_client.py store-state` on each command. | Owner request 2026-11-27. |
+| S12 | `client.json` is removed. jelk is the package `jelk` (skill and jelk page). The name `jelk` is reserved; only the registry owner uses it. P1 does not apply to the package `jelk`. | Self-update is a normal package update. |
+| S13 | The jelk page reads the document `jelk/state` from its database. The skill writes it with the output of `jelk_client.py page-state` on each command. | Owner request 2026-11-27. |
 
 ## 3 Package format
 
@@ -284,7 +284,7 @@ All commands print one JSON object on stdout. Exit code 0 means success; 1 means
 | `skill-status --registry <dir> --skills-root <dir>` | For each installed skill with a `Jelk-package` line: name, version, hash match. |
 | `rehash --registry <dir> --work <dir> <name>@<version>` | Hash all verified files again. |
 | `self --registry <dir> --skill-version X.Y.Z` | Compare the running skill with the newest `jelk` package. |
-| `store-state --registry <dir> --artifacts <file> --skills-root <dir> --now-utc <time>` | The document `jelk/state` for the store page (S13). |
+| `page-state --registry <dir> --artifacts <file> --skills-root <dir> --now-utc <time>` | The document `jelk/state` for the jelk page (S13). |
 
 The global option `--revoked <file>` reads revocations from another file (the current `main`).
 

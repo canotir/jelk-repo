@@ -9,7 +9,7 @@ A jelk package can contain an artifact (a page), a skill, automations (scheduled
 
 This repository is the registry. It lists the trusted packages.
 Each version entry pins the package repository, the tag, the commit and the SHA-256 hash of each file.
-The jelk skill and the jelk store page live in the repository `canotir/jelk`. They are the registry package `jelk`.
+The jelk skill and the jelk page live in the repository `canotir/jelk`. They are the registry package `jelk`.
 
 Status: private. Only the owner and invited contacts use it.
 
@@ -46,7 +46,7 @@ See `docs/spec.md` for the full specification.
 ## Demo status
 
 - No CI. Run `python3 tools/jelk_check.py --base <main checkout> --pr <branch checkout> --author-id <id> --author-login <login>` by hand.
-- Packages: `jelk` (skill and store page), `mini-code` 0.6.0, `mini-spice` 0.1.0. Mini Code and Mini Spice use registry-side manifests (`registry/manifests/`).
+- Packages: `jelk` (skill and jelk page), `mini-code` 0.6.0, `mini-spice` 0.1.0. Mini Code and Mini Spice use registry-side manifests (`registry/manifests/`).
 - Make an entry for a registry-side package: `python3 tools/jelk_entry.py --repo <url> --tag vX.Y.Z --manifest registry/manifests/<name>-<version>.json --out registry/packages`.
 
 ## Tests

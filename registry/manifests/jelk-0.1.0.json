@@ -2,7 +2,7 @@
   "jelk": 1,
   "name": "jelk",
   "version": "0.1.0",
-  "description": "The jelk package manager: the jelk skill and the jelk store page with installed packages, versions and updates.",
+  "description": "The jelk package manager: the jelk skill and the jelk page with installed packages, versions and updates.",
   "license": "MIT",
   "homepage": "https://github.com/canotir/jelk",
   "parts": {

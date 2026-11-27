@@ -642,7 +642,7 @@ class ClientTests(FixtureTest):
         code, result = self.call(registry, "fetch", "jelk", "--work", str(self.fx.new_dir("work")))
         self.assertEqual(code, 0, result)
 
-    def test_store_state(self):
+    def test_page_state(self):
         repo, entries = self.versions_repo()
         registry = self.fx.registry(entries, [record_for(repo)])
         page_sha = entries[0]["files"]["artifact/index.html"][7:]
@@ -659,7 +659,7 @@ class ClientTests(FixtureTest):
         skills = self.fx.new_dir("skills")
         (skills / "demo").mkdir()
         (skills / "demo" / "SKILL.md").write_text(skill_text(version="1.1.0").replace('"Demo skill."', "Demo skill.").rstrip("\n"))
-        code, result = self.call(registry, "store-state", "--artifacts", str(artifacts), "--skills-root", str(skills),
+        code, result = self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root", str(skills),
                                  "--now-utc", "2026-11-27T16:00:00Z")
         self.assertEqual(code, 0, result)
         package = result["document"]["packages"][0]
@@ -668,7 +668,7 @@ class ClientTests(FixtureTest):
         self.assertEqual(states, [("artifact", "1.0.0", "unchanged", True), ("artifact", "1.1.0", "locally modified", False),
                                   ("skill", "1.1.0", "unchanged", False)])
         artifacts.write_text(json.dumps({"artifacts": [{"slug": "bad", "url": "x", "files": {}}]}))
-        self.assertEqual(self.call(registry, "store-state", "--artifacts", str(artifacts), "--skills-root",
+        self.assertEqual(self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",
                                    str(skills), "--now-utc", "2026-11-27T16:00:00Z")[0], 1)
 
 

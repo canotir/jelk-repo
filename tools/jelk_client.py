@@ -212,7 +212,7 @@ def cmd_identify(registry, args):
     return {"matches": matches}
 
 
-STORE_SCHEMA = 1
+PAGE_SCHEMA = 1
 MAX_INSTALLED_ARTIFACTS = 500
 SLUG_RE = re.compile(r"^[0-9a-f-]{36}$")
 ARTIFACT_URL_RE = re.compile(r"^https://claude\.ai/artifact/[A-Za-z0-9]{1,40}$")
@@ -280,8 +280,8 @@ def cmd_self(registry, args):
     return {"status": "update available" if newer else "current", "newest": newest["version"]}
 
 
-def cmd_store_state(registry, args):
-    """Build the document that the skill writes to `jelk/state` of each jelk store page.
+def cmd_page_state(registry, args):
+    """Build the document that the skill writes to `jelk/state` of each jelk page.
 
     Input file (written by the skill from list_artifacts and list_files):
     {"artifacts": [{"slug": str, "title": str, "url": str, "files": {served path: sha256 hex},
@@ -347,7 +347,7 @@ def cmd_store_state(registry, args):
             "revokedVersions": [item["version"] for item in summary["versions"] if item["revoked"]],
             "installed": installed[name],
         })
-    return {"document": {"schema": STORE_SCHEMA, "updatedUtc": args.now_utc,
+    return {"document": {"schema": PAGE_SCHEMA, "updatedUtc": args.now_utc,
                          "registryCommit": registry_commit(registry.root), "packages": packages}}
 
 
@@ -371,14 +371,14 @@ def main(argv=None) -> int:
     sub.add_parser("identify").add_argument("--file", action="append", required=True, metavar="PATH=SHA256")
     sub.add_parser("skill-status").add_argument("--skills-root", required=True)
     sub.add_parser("self").add_argument("--skill-version", required=True)
-    store = sub.add_parser("store-state")
-    store.add_argument("--artifacts", required=True, help="JSON file with the artifacts that the skill found")
-    store.add_argument("--skills-root", required=True)
-    store.add_argument("--now-utc", required=True, help="ISO 8601 UTC, for example 2026-11-27T16:00:00Z")
+    page_state = sub.add_parser("page-state")
+    page_state.add_argument("--artifacts", required=True, help="JSON file with the artifacts that the skill found")
+    page_state.add_argument("--skills-root", required=True)
+    page_state.add_argument("--now-utc", required=True, help="ISO 8601 UTC, for example 2026-11-27T16:00:00Z")
     args = parser.parse_args(argv)
     commands = {"index": cmd_index, "search": cmd_search, "info": cmd_info, "resolve": cmd_resolve,
                 "fetch": cmd_fetch, "rehash": cmd_rehash, "revocation": cmd_revocation, "identify": cmd_identify,
-                "skill-status": cmd_skill_status, "self": cmd_self, "store-state": cmd_store_state}
+                "skill-status": cmd_skill_status, "self": cmd_self, "page-state": cmd_page_state}
     try:
         registry = Registry(Path(args.registry), Path(args.revoked) if args.revoked else None, args.test_allow_local)
         result = commands[args.command](registry, args)
