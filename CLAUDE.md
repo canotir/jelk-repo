@@ -1,0 +1,2 @@
+@GLOBAL_AGENTS.md
+@AGENTS.md
