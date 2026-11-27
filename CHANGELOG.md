@@ -6,3 +6,5 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 
 - Add the repository files (README, AGENTS, CLAUDE, NOTICE, CHANGELOG, GLOBAL_AGENTS).
 - Add the specification 0.1 (`docs/spec.md`), the schemas and the registry data files.
+- Add `tools/jelk_core.py`, `jelk_entry.py`, `jelk_check.py` (C1 to C13, C15) and `jelk_client.py`.
+- Add unit tests with fixture packages (`tests/test_jelk.py`).

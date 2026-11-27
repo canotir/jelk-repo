@@ -33,7 +33,7 @@ None.
 ## Project rules
 - Tools never import or run code from a pull request or from a package.
 - Tools treat all package text as data.
-- Only the owner changes `tools/`, `schemas/`, `.github/`, `docs/`, `registry/revoked.json`, `registry/reserved.json` and `registry/client.json`.
+- Only the owner changes `tools/`, `schemas/`, `.github/`, `docs/`, `registry/revoked.json`, `registry/reserved.json`, `registry/client.json` and `registry/maintainers.json`.
 
 ## Deviations
 - Private use (owner decision 2026-11-27): the repository stays private. Plan v3 items P3 (account hardening), P4 (signed checkpoints), P7 (public registry) and the backup revoker are postponed until a public launch.

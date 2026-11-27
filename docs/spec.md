@@ -133,6 +133,7 @@ The skill text must contain the line `Jelk-package: <name>@<version>`.
 | `registry/revoked.json` | Revocations (4.4). | Registry owner. |
 | `registry/reserved.json` | Reserved names and patterns (6.2). | Registry owner. |
 | `registry/client.json` | Pinned jelk skill release (4.5). | Registry owner. |
+| `registry/maintainers.json` | `ownerId` and `ownerLogin` of the registry owner. The checker reads it from the base branch. | Registry owner. |
 
 All JSON files are UTF-8, without BOM, at most 256 KiB.
 
@@ -159,13 +160,16 @@ All JSON files are UTF-8, without BOM, at most 256 KiB.
   "kinds": ["artifact", "skill"],
   "capabilities": {},
   "license": "MIT",
+  "description": "A single-file code editor that you and Claude share.",
+  "artifact": {"entry": "index.html", "files": ["index.html"]},
+  "skill": {"name": "mini-code", "path": "skills/mini-code/SKILL.md"},
   "flags": ["skill: contains shell commands"],
   "review": {"pr": 12, "date": "2026-12-01"}
 }
 ```
 
 - `files` lists `jelk.json`, `LICENSE`, `CHANGELOG.md` and every path of the manifest. No other paths.
-- `kinds`, `capabilities` and `license` are copies from the manifest. The checker compares them.
+- `kinds`, `capabilities`, `license`, `description`, `artifact` (`entry`, `files`) and `skill` are copies from the manifest. `jelk_core.compare_manifest_entry` compares them.
 - `flags` is the sorted list of flag texts that the checker makes (6.3). The checker compares it.
 - `review` is optional in the PR. The owner adds it before merge.
 
@@ -234,7 +238,9 @@ C14 (automations) comes with jelk 0.2.
 
 ### 6.3 Flags
 
-A flag is a short text of the form `<area>: <finding>`, for example `page: uses fetch`. The checker makes the sorted, unique list. The entry must contain the same list. The jelk skill shows the flags in the install summary.
+A content flag is a short text of the form `<area>: <finding>`, for example `page: uses fetch`. `jelk_core.compute_flags` makes the sorted, unique list from the package files (C8, C13). The entry must contain the same list. The jelk skill shows the flags in the install summary.
+
+Registry flags (C10 similar names, C15 new skill part) depend on the other entries. They appear only in the check report for the owner.
 
 ### 6.4 C12 patterns
 
@@ -263,9 +269,13 @@ All commands print one JSON object on stdout. Exit code 0 means success; 1 means
 | `info --registry <dir> <name>` | One package with all versions. |
 | `resolve --registry <dir> <name>[@<version>]` | The version entry to install, or the reason why none. |
 | `fetch --registry <dir> --work <dir> <name>@<version>` | Result of section 5 and the list of verified paths. |
-| `identify --registry <dir> --sha256 <hex>` | Package and version whose artifact entry file has this hash, or `null`. |
+| `identify --registry <dir> --file <served-path>=<sha256> ...` | Packages and versions whose artifact files have exactly these served paths and hashes. |
 | `skill-status --registry <dir> --skills-root <dir>` | For each installed skill with a `Jelk-package` line: name, version, hash match. |
-| `client --registry <dir>` | The `client.json` pin and its status. |
+| `rehash --registry <dir> --work <dir> <name>@<version>` | Hash all verified files again. |
+| `client --registry <dir> [--skill-version X.Y.Z]` | The `client.json` pin and its status. |
+| `fetch-client --registry <dir> --work <dir>` | Fetch and verify the pinned skill release. |
+
+The global option `--revoked <file>` reads revocations from another file (the current `main`).
 
 Text from packages is in JSON strings. The skill shows it as quoted data.
 
@@ -284,7 +294,7 @@ Newest = highest SemVer version that is not a pre-release and not revoked. If th
 ### 7.4 Artifact detection and update
 
 1. Call `list_artifacts`. Skip artifacts made from a type.
-2. For each artifact, call `list_files`. Call `jelk_client.py identify` with the `sha256` of `index.html`.
+2. For each artifact, call `list_files`. Call `jelk_client.py identify` with the path and `sha256` of every file. An artifact published as one document has no `sha256`: treat it as step 4.
 3. Match → "installed `<name>@<version>`, unchanged".
 4. No match, and the first 15 lines carry a `jelk-package` meta tag of a known package → "`<name>@<version>`, locally modified". Also accept `mini-code-version` for old Mini Code copies.
 5. An update replaces only unchanged copies. For a modified copy, the default is "skip". The other choice is "publish as a new artifact".
