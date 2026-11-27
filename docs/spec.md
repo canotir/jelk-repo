@@ -307,7 +307,7 @@ A retired package cannot be installed. Newest = highest SemVer version that is n
 1. Call `list_artifacts`. Skip artifacts made from a type.
 2. For each artifact, call `list_files`. Call `jelk_client.py identify` with the path and `sha256` of every file. An artifact published as one document has no `sha256`: treat it as step 4.
 3. Match → "installed `<name>@<version>`, unchanged".
-4. No match, and the first 15 lines carry a `jelk-package` meta tag of a known package → "`<name>@<version>`, locally modified". Also accept `mini-code-version` for old Mini Code copies.
+4. No match, and the first 15 lines carry a `jelk-package` meta tag of a known package → "`<name>@<version>`, edited". The jelk page shows an edited copy like an unchanged one (version based). Only an update uses the state: it asks before it replaces the file. Also accept `mini-code-version` for old Mini Code copies.
 5. An update replaces only unchanged copies. For a modified copy, the default is "skip". The other choice is "publish as a new artifact".
 6. A shared artifact (`read` is not `owner`) needs a second confirmation that names the audience.
 

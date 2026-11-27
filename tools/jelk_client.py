@@ -241,7 +241,7 @@ def find_skills(registry, root: Path) -> list[dict]:
         if match:
             name, version, status = match[0], match[1], "unchanged"
         elif skill_name in by_name:
-            name, version, status = by_name[skill_name], None, "locally modified"
+            name, version, status = by_name[skill_name], None, "edited"
         else:
             continue
         found.append({"skill": skill_name, "package": name, "version": version, "status": status,
@@ -324,7 +324,9 @@ def cmd_page_state(registry, args):
             if version not in registry.packages[name]["versions"]:
                 state = "not in registry"
             else:
-                state = "locally modified" if live else "version unknown"
+                # "edited": the file differs from the release (for example a new title). This is normal use;
+                # only an update needs it, to ask before it replaces the file.
+                state = "edited" if live else "version unknown"
         installed[name].append({"kind": "artifact", "title": title, "url": url, "slug": slug, "version": version,
                                 "state": state, "revoked": bool(registry.revocation(name, version))})
     for skill in find_skills(registry, Path(args.skills_root)):

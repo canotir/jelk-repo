@@ -621,7 +621,7 @@ class ClientTests(FixtureTest):
         (skills / "sync" / "edited" / "SKILL.md").write_text(skill_text(version="1.1.0") + "edit\n")
         code, result = self.call(registry, "skill-status", "--skills-root", str(skills))
         statuses = sorted(((item["version"] or ""), item["status"]) for item in result["skills"])
-        self.assertEqual(statuses, [("", "locally modified"), ("1.0.0", "unchanged")])
+        self.assertEqual(statuses, [("", "edited"), ("1.0.0", "unchanged")])
 
     def test_search_and_info(self):
         repo, entries = self.versions_repo()
@@ -665,7 +665,7 @@ class ClientTests(FixtureTest):
         package = result["document"]["packages"][0]
         self.assertEqual(package["newest"], "1.1.0")
         states = [(c["kind"], c["version"], c["state"], c["updateAvailable"]) for c in package["installed"]]
-        self.assertEqual(states, [("artifact", "1.0.0", "unchanged", True), ("artifact", "1.1.0", "locally modified", False),
+        self.assertEqual(states, [("artifact", "1.0.0", "unchanged", True), ("artifact", "1.1.0", "edited", False),
                                   ("skill", "1.1.0", "unchanged", False)])
         artifacts.write_text(json.dumps({"artifacts": [{"slug": "bad", "url": "x", "files": {}}]}))
         self.assertEqual(self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",

@@ -4,6 +4,8 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 
 ## Unreleased
 
+- Rename the copy state "locally modified" to "edited". Pin the new jelk page.
+
 - Demo setup: remove CI; add registry-side manifests, optional tags, skill digests, the `page-state` and `self` commands; remove `client.json`.
 - Rename the store page to "jelk page" and `store-state` to `page-state`.
 - Add the packages `jelk` 0.1.0, `mini-code` 0.6.0 and `mini-spice` 0.1.0.
