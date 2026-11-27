@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jelk/manifest-1",
+  "title": "jelk.json (schema 1). The checker implements docs/spec.md section 3; this file documents it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jelk", "name", "version", "description", "license", "parts"],
+  "properties": {
+    "jelk": {"const": 1},
+    "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$"},
+    "version": {"type": "string"},
+    "description": {"type": "string", "minLength": 1, "maxLength": 200},
+    "license": {"enum": ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "0BSD", "CC0-1.0", "CC-BY-4.0", "OFL-1.1"]},
+    "homepage": {"type": "string", "pattern": "^https://"},
+    "parts": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "artifact": {
+          "type": "object", "additionalProperties": false, "required": ["entry", "files"],
+          "properties": {
+            "entry": {"type": "string"},
+            "files": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string"}},
+            "capabilities": {"type": "object"},
+            "connectors": {"type": "array", "maxItems": 0},
+            "claudeDocs": {"type": "array", "items": {"type": "string"}},
+            "dataNotes": {"type": "string"}
+          }
+        },
+        "skill": {
+          "type": "object", "additionalProperties": false, "required": ["name", "path"],
+          "properties": {"name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,39}$"}, "path": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "names": ["jelk", "skill", "skills", "artifact", "artifacts", "automation", "automations",
+            "docs", "docx", "pdf", "pptx", "xlsx", "deep-research", "skill-creator", "computer-use",
+            "chrome-browser", "built-in-browser", "google-workspace", "import-memory", "setup-writing-style",
+            "my-writing-style", "video-making", "morning", "file-reading", "pdf-reading", "frontend-design",
+            "product-self-knowledge", "dataviz", "cowork-plugin", "plugin-authoring", "explain-usage",
+            "setup-claude", "engineering", "anthropic-skills", "admin", "official", "system", "registry"],
+  "prefixes": ["jelk", "claude", "anthropic", "official-", "system-"]
+}

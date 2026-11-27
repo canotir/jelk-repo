@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jelk/entry-1",
+  "title": "registry/packages/<name>/<version>.json. See docs/spec.md section 4.3.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "version", "repo", "tag", "commit", "files", "kinds", "capabilities", "license", "flags"],
+  "properties": {
+    "name": {"type": "string"}, "version": {"type": "string"},
+    "repo": {"type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$"},
+    "tag": {"type": "string", "pattern": "^v"},
+    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "files": {"type": "object", "additionalProperties": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"}},
+    "kinds": {"type": "array", "items": {"enum": ["artifact", "skill"]}},
+    "capabilities": {"type": "object"},
+    "license": {"type": "string"},
+    "flags": {"type": "array", "items": {"type": "string"}},
+    "review": {"type": "object", "properties": {"pr": {"type": "integer"}, "date": {"type": "string"}}}
+  }
+}
