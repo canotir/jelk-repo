@@ -741,6 +741,31 @@ class ClientTests(FixtureTest):
         self.assertEqual(self.call(registry, "search", "demo missing")[1]["results"], [])
 
 
+class CommandLineTests(unittest.TestCase):
+    def test_client_usage_error_is_json(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), self.assertRaises(SystemExit) as caught:
+            jelk_client.main(["--registry", str(REPO_ROOT), "search", "-x"])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(json.loads(output.getvalue())["kind"], "usage")
+
+    def test_entry_allow_reserved(self):
+        seen = {}
+        def fake_build(repo, tag, reserved, **kwargs):
+            seen["reserved"] = reserved
+            raise core.JelkError("stop")
+        original = jelk_entry.build_entry
+        jelk_entry.build_entry = fake_build
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                jelk_entry.main(["--repo", "https://github.com/canotir/jelk", "--tag", "v0.1.0", "--allow-reserved"])
+                self.assertIsNone(seen["reserved"])
+                jelk_entry.main(["--repo", "https://github.com/canotir/jelk", "--tag", "v0.1.0"])
+                self.assertIn("jelk", seen["reserved"]["names"])
+        finally:
+            jelk_entry.build_entry = original
+
+
 class RegistrySideTests(FixtureTest):
     def test_package_without_jelk_json_and_tag(self):
         files = package_files(**{"jelk.json": None, "artifact/index.html": "<!DOCTYPE html>\n<p>legacy</p>\n",

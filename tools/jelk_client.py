@@ -23,6 +23,14 @@ SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_SEARCH_RESULTS = 50
 
 
+class JsonArgumentParser(argparse.ArgumentParser):
+    """Argument parser that reports a usage error as one JSON object (exit code 2)."""
+
+    def error(self, message):
+        print(json.dumps({"ok": False, "kind": "usage", "error": message}))
+        sys.exit(2)
+
+
 class Registry:
     """Index that the client builds from a registry clone at run time."""
 
@@ -61,7 +69,8 @@ class Registry:
                 if entry["name"] != folder.name or f"{entry['version']}.json" != path.name or entry["repo"] != record["repo"]:
                     raise core.JelkError("entry does not match its path or record")
             except (core.JelkError, OSError, TypeError, KeyError, AttributeError, ValueError) as error:
-                self.errors.append(f"{folder.name}/{path.name}: {error}")
+                # Rules of a registry-side manifest are checked on the entry: name the entry, not jelk.json.
+                self.errors.append(f"{folder.name}/{path.name}: {str(error).replace('jelk.json', 'entry')}")
                 continue
             versions[entry["version"]] = entry
         self.packages[folder.name] = {"record": record, "versions": versions}
@@ -219,7 +228,7 @@ def cmd_identify(registry, args):
 PAGE_SCHEMA = 1
 MAX_INSTALLED_ARTIFACTS = 500
 SLUG_RE = re.compile(r"^[0-9a-f-]{36}$")
-ARTIFACT_URL_RE = re.compile(r"^https://claude\.ai/artifact/[A-Za-z0-9]{1,40}$")
+ARTIFACT_URL_RE = re.compile(r"^https://claude\.ai/artifact/[A-Za-z0-9_-]{1,64}$")
 META_VALUE_RE = re.compile(r"^([a-z][a-z0-9-]{1,39})@(\S{1,60})$")
 NOW_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -372,7 +381,7 @@ def cmd_page_state(registry, args):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="jelk client tool")
+    parser = JsonArgumentParser(description="jelk client tool")
     parser.add_argument("--registry", required=True, help="registry clone (current main)")
     parser.add_argument("--revoked", help="revoked.json of current main, when --registry is an older commit")
     parser.add_argument("--test-allow-local", action="store_true", help=argparse.SUPPRESS)

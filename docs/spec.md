@@ -283,7 +283,7 @@ C12 is defence in depth. The main control is rule 1 of the skill: all package te
 
 `python3 -I -B tools/jelk_client.py --registry <clone> [--revoked <file>] <command>`
 
-Each command prints one JSON object with `ok`, `toolsVersion`, `registryCommit` and `registryErrors`. On an error: `ok: false`, `kind` and `error`. Exit code 0: success. 1: error. 2: usage error. `--revoked` reads the revocations from another file, for example the current `main` when `--registry` is an older commit.
+Each command prints one JSON object with `ok`, `toolsVersion`, `registryCommit` and `registryErrors`. On an error: `ok: false`, `kind` and `error`. Exit code 0: success. 1: error. 2: usage error (also as one JSON object, `kind: "usage"`). `--revoked` reads the revocations from another file, for example the current `main` when `--registry` is an older commit.
 
 | Command | Output |
 |---|---|

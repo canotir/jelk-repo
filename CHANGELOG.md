@@ -11,6 +11,6 @@ First version (0.1.0).
 - `tools/jelk_entry.py`: makes an entry from a tag or a commit, with a repository manifest or a registry-side manifest. `--allow-reserved` for the registry owner.
 - `tools/jelk_check.py`: checks C1 to C13 and C15 for a change to the registry. The registry owner may use reserved names.
 - `tools/jelk_client.py`: the commands for the jelk skill, including `page-state` for the jelk page and `self` for the self-update check.
-- 58 unit tests with fixture packages. No network access.
+- 64 unit tests with fixture packages. No network access.
 - Specification `docs/spec.md` and JSON schemas.
 - No CI (demo mode). All agent rules in `CLAUDE.md`, as in the Mini Code repository.
