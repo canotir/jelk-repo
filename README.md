@@ -43,6 +43,14 @@ Add a package version:
 
 See `docs/spec.md` for the full specification.
 
+## CI
+
+The workflow `.github/workflows/check.yml` runs the checker from the base branch with a read-only token.
+
+- Bootstrap: the first pull request that adds `tools/` fails, because `main` has no checker yet. The owner merges that pull request after a local test run.
+- Make the check `jelk-check` required in the branch ruleset of `main`.
+- Package repositories must be readable by the workflow token. For a private package repository, this needs an extra read token. This is not solved yet.
+
 ## Tests
 
 ```sh

@@ -1,0 +1,56 @@
+# jelk registry check (docs/spec.md 6, plan v3 5.5).
+# The checker runs from the BASE branch. The PR checkout is data only.
+# The token is read-only. The workflow uses no secrets.
+name: jelk-check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jelk-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: jelk-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the base branch (trusted tools)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: Check out the pull request (data only)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+
+      - name: Run the checker from the base branch
+        env:
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+        run: |
+          rm -rf pr/.git
+          python3 -I -B base/tools/jelk_check.py --base base --pr pr --author-id "$AUTHOR_ID" | tee report.json
+
+  tests:
+    # The unit tests run PR code. They run only for pull requests of the registry owner.
+    name: jelk-tests
+    if: github.event.pull_request.user.id == 256996832
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run the unit tests
+        run: python3 -m unittest discover -s tests -v

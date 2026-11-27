@@ -21,6 +21,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Bytecode files would change the base tree that the checker compares.
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jelk_core as core  # noqa: E402
 
