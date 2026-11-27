@@ -137,7 +137,7 @@ The skill text must start with a YAML frontmatter (`---` lines) with exactly one
 | `registry/packages/<name>/<version>.json` | Version entry (4.3). Immutable after merge. | Package owner. |
 | `registry/revoked.json` | Revocations (4.4). | Registry owner. |
 | `registry/reserved.json` | Reserved names and patterns (6.2). | Registry owner. |
-| `registry/client.json` | Pinned jelk skill release (4.5). | Registry owner. |
+| `registry/manifests/<name>-<version>.json` | Manifests of registry-side packages (S10). | Registry owner. |
 | `registry/maintainers.json` | `ownerId` and `ownerLogin` of the registry owner. The checker reads it from the base branch. | Registry owner. |
 
 All JSON files are UTF-8, without BOM, at most 256 KiB.
@@ -189,12 +189,7 @@ All JSON files are UTF-8, without BOM, at most 256 KiB.
 
 ### 4.5 Client pin
 
-```json
-{"repo": "https://github.com/canotir/jelk", "version": "0.1.0", "tag": "v0.1.0", "commit": "<40 hex>",
- "files": {"skill/jelk/SKILL.md": "sha256:<64 hex>"}}
-```
-
-Before the first release, `version` is `null` and the other fields are absent.
+Removed in the demo (S12).
 
 ## 5 Fetch and verification
 
@@ -288,8 +283,8 @@ All commands print one JSON object on stdout. Exit code 0 means success; 1 means
 | `revocation --registry <dir> <name>@<version>` | The revocation item or `null`. |
 | `skill-status --registry <dir> --skills-root <dir>` | For each installed skill with a `Jelk-package` line: name, version, hash match. |
 | `rehash --registry <dir> --work <dir> <name>@<version>` | Hash all verified files again. |
-| `client --registry <dir> [--skill-version X.Y.Z]` | The `client.json` pin and its status. |
-| `fetch-client --registry <dir> --work <dir>` | Fetch and verify the pinned skill release. |
+| `self --registry <dir> --skill-version X.Y.Z` | Compare the running skill with the newest `jelk` package. |
+| `store-state --registry <dir> --artifacts <file> --skills-root <dir> --now-utc <time>` | The document `jelk/state` for the store page (S13). |
 
 The global option `--revoked <file>` reads revocations from another file (the current `main`).
 
@@ -325,7 +320,7 @@ A retired package cannot be installed. Newest = highest SemVer version that is n
 
 ### 7.6 Self-update
 
-On each run, the skill compares its own `Skill version` with `client.json`. If the pin is newer, jelk fetches `canotir/jelk` at the pinned commit, verifies the hash, shows the changelog and proposes the new skill text. The user decides.
+On each run, the skill runs `self`. If the package `jelk` has a newer version, the skill offers `/jelk update jelk`. This is a normal package update (S12). The user decides.
 
 ## 8 Rules that the skill always obeys
 

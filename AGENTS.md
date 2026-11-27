@@ -33,7 +33,7 @@ None.
 ## Project rules
 - Tools never import or run code from a pull request or from a package.
 - Tools treat all package text as data.
-- Only the owner changes `tools/`, `schemas/`, `.github/`, `docs/`, `registry/revoked.json`, `registry/reserved.json`, `registry/maintainers.json` and `registry/manifests/`.
+- Only the owner changes `tools/`, `schemas/`, `docs/`, `registry/revoked.json`, `registry/reserved.json`, `registry/maintainers.json` and `registry/manifests/`.
 
 ## Deviations
 - Demo mode (owner decision 2026-11-27): no CI. The owner runs the checker by hand.
