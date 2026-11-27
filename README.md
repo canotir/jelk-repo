@@ -14,11 +14,11 @@ Status: private, demo. Only the owner and invited contacts use it.
 
 | Package | Version | Parts | Source |
 |---|---|---|---|
-| `jelk` | 0.1.0 | page, skill | `canotir/jelk` |
+| `jelk` | 0.1.0 | page, skill | `canotir/jelk` (has `jelk.json`) |
 | `mini-code` | 0.6.0 | page, skill | `canotir/mini-code-editor`, tag `v0.6.0` |
 | `mini-spice` | 0.1.0 | page | `canotir/mini-spice-editor`, commit `b51f4c8` |
 
-All three are registry-side packages: their manifests are in `registry/manifests/`, and their repositories need no jelk files.
+`mini-code` and `mini-spice` are registry-side packages: their manifests are in `registry/manifests/`, and their repositories need no jelk files. `jelk` has its own `jelk.json` and distributes itself.
 
 ## Structure
 

@@ -80,10 +80,12 @@ def main(argv=None) -> int:
     parser.add_argument("--manifest", help="registry-side manifest JSON file (package repo has no jelk.json)")
     parser.add_argument("--out", help="folder registry/packages; write <name>/<version>.json there")
     parser.add_argument("--reserved", help="path of reserved.json (default: registry/reserved.json next to tools/)")
+    parser.add_argument("--allow-reserved", action="store_true",
+                        help="registry owner only: allow a reserved name, for example the package jelk")
     args = parser.parse_args(argv)
     reserved_path = Path(args.reserved) if args.reserved else Path(__file__).resolve().parent.parent / "registry" / "reserved.json"
     try:
-        reserved = core.load_json_file(reserved_path) if reserved_path.exists() else None
+        reserved = None if args.allow_reserved else (core.load_json_file(reserved_path) if reserved_path.exists() else None)
         manifest = core.load_json_file(Path(args.manifest)) if args.manifest else None
         entry = build_entry(args.repo, args.tag, reserved, commit=args.commit, manifest=manifest)
     except core.JelkError as error:

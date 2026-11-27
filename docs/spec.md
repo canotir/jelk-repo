@@ -27,7 +27,7 @@ The jelk skill clones the registry `main` branch on each command. It runs `tools
 | Plan v3 | jelk 0.1 | Reason |
 |---|---|---|
 | The skill is in the registry repository. | The skill and the jelk page are the package `jelk` in `canotir/jelk`. Self-update is `/jelk update jelk`. | Owner decision. |
-| Each package repository has `jelk.json`, a meta tag and a `Jelk-package` line. | A registry-side package has none of these. Its manifest is in `registry/manifests/` (section 2.6). | The package repositories stay unchanged. |
+| Each package repository has `jelk.json`, a meta tag and a `Jelk-package` line. | `jelk` has them. A registry-side package (Mini Code, Mini Spice) has none of these; its manifest is in `registry/manifests/` (section 2.6). | These package repositories stay unchanged. |
 | An entry pins a tag and a commit. | `tag` is optional. The commit and the file hashes are the pin. | Not every package has release tags. |
 | jelk changes `<title>` and finds local edits by a version label. | jelk publishes the files byte for byte. It identifies a copy by the server hashes of its files (section 7.3). | Live test: `list_files` returns the SHA-256 of each file. |
 | A skill is identified by its `Jelk-package` line. | A skill is identified by a normalized digest (section 2.5). | Live test: a saved skill differs in bytes from its source. |
@@ -130,11 +130,16 @@ A registry-side package has no `jelk.json` in its repository. The registry owner
 
 ## 3 The package `jelk`
 
-The package `jelk` is a registry-side package. Its manifest is `registry/manifests/jelk-0.1.0.json`.
+The package `jelk` has a repository manifest: `jelk.json` in `canotir/jelk`. jelk distributes itself:
 
-- Skill part: `skill/SKILL.md` (skill name `jelk`).
+- First install: the one-prompt installer in the README of `canotir/jelk` runs the client of the registry directly. It does not need the skill.
+- Updates: `/jelk update jelk`, like any other package. The `self` command tells the skill when a newer version exists.
+- Trust: the pin and the hashes are in the registry, and the client always runs from the current registry `main`. A change in `canotir/jelk` has no effect until the registry owner adds a new entry.
+- The client commands must stay compatible with older jelk skills, or `self` must report an update before the skill uses a changed command.
+
+- Skill part: `skill/SKILL.md` (skill name `jelk`, line `Jelk-package: jelk@<version>`).
 - Artifact part: `artifact/index.html`, capability `db` (read: view, write: owner).
-- The name `jelk` is reserved. Only the registry owner uses it.
+- The name `jelk` is reserved. Only the registry owner uses it (`jelk_entry.py --allow-reserved`).
 - C12 pattern P1 (section 5.4) does not apply to the package `jelk`, because its text must name jelk commands.
 
 The jelk page reads only the document `jelk/state` of its database (section 7.4). It has no network access and loads no external code. The skill writes the document at the end of each `/jelk` command.
