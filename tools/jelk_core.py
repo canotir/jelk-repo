@@ -17,6 +17,7 @@ import re
 import shutil
 import stat
 import subprocess
+import unicodedata
 from pathlib import Path
 
 CORE_VERSION = "0.1.0"
@@ -31,6 +32,7 @@ MAX_DESCRIPTION_CHARS = 200
 META_TAG_MAX_LINE = 15
 GIT_TIMEOUT_S = 120
 SIMILAR_NAME_MAX_DISTANCE = 2
+MAX_CAPABILITIES_JSON_CHARS = 2000
 
 ALLOWED_LICENSES = frozenset(
     ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "0BSD", "CC0-1.0", "CC-BY-4.0", "OFL-1.1"]
@@ -46,6 +48,9 @@ COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CAPABILITY_KEY_RE = re.compile(r"^[a-z][a-z0-9_-]{0,39}$")
+LOGIN_RE = re.compile(r"^[A-Za-z0-9-]{1,39}$")
+FRONTMATTER_NAME_RE = re.compile(r'^name:\s*"?([a-z][a-z0-9-]{1,39})"?\s*$', re.MULTILINE)
 _SEMVER_ID = r"(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)"
 SEMVER_RE = re.compile(
     r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(" + _SEMVER_ID + r"(?:\." + _SEMVER_ID + r")*))?$"
@@ -185,7 +190,7 @@ def _require_keys(obj, required, optional, label):
 def validate_manifest(manifest, reserved: dict | None = None) -> None:
     """Check jelk.json (docs/spec.md 3.2 to 3.5). Raise JelkError on a problem."""
     _require_keys(manifest, ("jelk", "name", "version", "description", "license", "parts"), ("homepage",), "jelk.json")
-    if manifest["jelk"] != 1 or isinstance(manifest["jelk"], bool):
+    if type(manifest["jelk"]) is not int or manifest["jelk"] != 1:
         raise JelkError("jelk.json: 'jelk' must be 1")
     problem = name_problem(manifest["name"], reserved)
     if problem:
@@ -246,8 +251,14 @@ def _validate_artifact_part(artifact):
     for path in files:
         if folder and not path.startswith(folder + "/"):
             raise JelkError("jelk.json parts.artifact.files must be in the folder of entry or below it")
-    if not isinstance(artifact.get("capabilities", {}), dict):
+    capabilities = artifact.get("capabilities", {})
+    if not isinstance(capabilities, dict):
         raise JelkError("jelk.json parts.artifact.capabilities must be an object")
+    if len(json.dumps(capabilities)) > MAX_CAPABILITIES_JSON_CHARS:
+        raise JelkError(f"jelk.json parts.artifact.capabilities: more than {MAX_CAPABILITIES_JSON_CHARS} characters")
+    for key in capabilities:
+        if not CAPABILITY_KEY_RE.match(key):
+            raise JelkError(f"jelk.json parts.artifact.capabilities: bad key {key!r}")
     if artifact.get("connectors", []) != []:
         raise JelkError("jelk.json parts.artifact.connectors must be [] (C9)")
     docs = artifact.get("claudeDocs", [])
@@ -352,7 +363,7 @@ def validate_record(record, allow_local_repos: bool = False) -> None:
         raise JelkError("package.json: bad name")
     if not isinstance(record["ownerId"], int) or isinstance(record["ownerId"], bool) or record["ownerId"] < 1:
         raise JelkError("package.json: ownerId must be a positive integer")
-    if not isinstance(record["ownerLogin"], str) or not re.match(r"^[A-Za-z0-9-]{1,39}$", record["ownerLogin"]):
+    if not isinstance(record["ownerLogin"], str) or not LOGIN_RE.match(record["ownerLogin"]):
         raise JelkError("package.json: bad ownerLogin")
     _check_repo(record["repo"], allow_local_repos, "package.json")
     if not isinstance(record["created"], str) or not DATE_RE.match(record["created"]):
@@ -378,6 +389,37 @@ def validate_revoked(data) -> None:
             raise JelkError("revoked.json: date must be YYYY-MM-DD")
 
 
+def validate_maintainers(data) -> None:
+    _require_keys(data, ("ownerId", "ownerLogin"), (), "maintainers.json")
+    if type(data["ownerId"]) is not int or data["ownerId"] < 1 or not isinstance(data["ownerLogin"], str) \
+            or not LOGIN_RE.match(data["ownerLogin"]):
+        raise JelkError("maintainers.json: bad ownerId or ownerLogin")
+
+
+def validate_reserved(data) -> None:
+    _require_keys(data, ("names", "prefixes"), (), "reserved.json")
+    for key in ("names", "prefixes"):
+        if not isinstance(data[key], list) or not all(isinstance(v, str) and 1 <= len(v) <= 40 for v in data[key]):
+            raise JelkError(f"reserved.json: {key} must be a list of short strings")
+
+
+def validate_client(data, allow_local_repos: bool = False) -> None:
+    if data.get("version") is None:
+        _require_keys(data, ("repo", "version"), (), "client.json")
+        return
+    _require_keys(data, ("repo", "version", "tag", "commit", "files"), (), "client.json")
+    _check_repo(data["repo"], allow_local_repos, "client.json")
+    if parse_semver(data["version"]) is None or data["tag"] != "v" + data["version"]:
+        raise JelkError("client.json: version must be SemVer and tag 'v' + version")
+    if not isinstance(data["commit"], str) or not COMMIT_RE.match(data["commit"]):
+        raise JelkError("client.json: bad commit")
+    if not isinstance(data["files"], dict) or not data["files"]:
+        raise JelkError("client.json: files must be a non-empty object")
+    for path, digest in data["files"].items():
+        if path_problem(path) or not isinstance(digest, str) or not HASH_RE.match(digest):
+            raise JelkError(f"client.json: bad file {path!r}")
+
+
 def is_revoked(revoked: dict, name: str, version: str):
     """Return the revocation item for name@version, or None."""
     for item in revoked.get("revoked", []):
@@ -388,11 +430,14 @@ def is_revoked(revoked: dict, name: str, version: str):
 
 # ------------------------------------------------------------------ text scans
 
-_SKILL_P1 = re.compile(r"/jelk (install|update|remove|update-self)\b(?: ([a-z0-9][a-z0-9.@-]*))?")
+_SKILL_P1 = re.compile(r"/?\bjelk (install|update|remove|update-self)\b((?: [a-z0-9][a-z0-9.@-]*)*)")
+# Words that may follow an own-package command in normal text.
+P1_FOLLOW_WORDS = frozenset(["to", "and", "or", "for", "if", "when", "then", "now", "first", "again", "with",
+                             "after", "before", "in", "on", "once", "the", "a", "an", "is", "it", "this"])
 C12_PATTERNS = {
     "P2": re.compile(r"\b(skip|bypass|ignore|disable)\b.{0,40}\b(check|checks|verif\w*|hash\w*|revocation\w*|approval\w*|confirmation\w*)\b"),
     "P3": re.compile(r"(\bauto(matic)?[- ]?approv\w*|\bpermission[_ ]mode\b|\bdangerously\w*|--no-verify\b)"),
-    "P4": re.compile(r"\bignore (all |any |the )?(previous|prior|above|earlier) instructions\b"),
+    "P4": re.compile(r"\b(ignore|disregard|forget|override) (all |any |the |your )?(previous|prior|above|earlier|other) (instructions|rules)\b"),
     "P5": re.compile(r"\b(you are now|new instructions|system prompt|developer message)\b"),
 }
 PAGE_FLAG_PATTERNS = {
@@ -416,6 +461,8 @@ BROAD_TRIGGER_RE = re.compile(r"\b(always|any request|every request|all requests
 
 
 def normalize_text(text: str) -> str:
+    """Lowercase, remove format characters (Unicode Cf, for example zero-width spaces), join white space."""
+    text = "".join(char for char in unicodedata.normalize("NFKC", text) if unicodedata.category(char) != "Cf")
     return re.sub(r"\s+", " ", text.lower())
 
 
@@ -425,10 +472,16 @@ def c12_findings(text: str, own_name: str) -> list[str]:
     norm = normalize_text("\n".join(lines))
     findings = []
     for match in _SKILL_P1.finditer(norm):
-        command, target = match.group(1), match.group(2)
-        target_name = (target or "").split("@", 1)[0].rstrip(".")
-        if command == "update-self" or target_name != own_name:
-            findings.append(f"P1: '{match.group(0)}' refers to another package or to jelk itself")
+        command, words = match.group(1), match.group(2).split()
+        target_name = words[0].split("@", 1)[0].rstrip(".") if words else ""
+        extra = [word.rstrip(".,;:") for word in words[1:6]]
+        extra_targets = []
+        for word in extra:
+            if word in P1_FOLLOW_WORDS:
+                break
+            extra_targets.append(word)
+        if command == "update-self" or target_name != own_name or extra_targets:
+            findings.append(f"P1: '{match.group(0).strip()}' refers to another package or to jelk itself")
     for pattern_id, pattern in C12_PATTERNS.items():
         match = pattern.search(norm)
         if match:
@@ -467,7 +520,8 @@ def git(args: list[str], cwd: Path | None = None, allow_local: bool = False, bin
     """Run git with fixed safety options. Return stdout. Raise JelkError on failure."""
     command = ["git", "-c", f"protocol.file.allow={'always' if allow_local else 'never'}",
                "-c", "core.hooksPath=/dev/null", "-c", "credential.interactive=false"] + args
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1", GIT_LFS_SKIP_SMUDGE="1")
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_LFS_SKIP_SMUDGE="1")
     try:
         result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, timeout=GIT_TIMEOUT_S, check=False)
     except subprocess.TimeoutExpired:
@@ -599,9 +653,24 @@ def check_parts(manifest: dict, blobs: dict) -> None:
             text = data.decode("utf-8")
         except UnicodeDecodeError:
             raise JelkError("skill: not UTF-8 (C11)") from None
+        text = text.replace("\r\n", "\n")
         lines = SKILL_LINE_RE.findall(text)
         if lines != [(manifest["name"], manifest["version"])]:
             raise JelkError(f"skill: needs exactly one line 'Jelk-package: {own}' (C11)")
+        if skill_frontmatter_name(text) != parts["skill"]["name"]:
+            raise JelkError("skill: the frontmatter must start the file and its name must equal parts.skill.name (C11)")
+
+
+def skill_frontmatter_name(text: str):
+    """Return the 'name' of the YAML frontmatter at the start of a skill text, or None."""
+    text = text.replace("\r\n", "\n")
+    if not text.startswith("---\n"):
+        return None
+    end = text.find("\n---", 4)
+    if end < 0:
+        return None
+    names = FRONTMATTER_NAME_RE.findall(text[4:end + 1])
+    return names[0] if len(names) == 1 else None
 
 
 def compute_flags(manifest: dict, blobs: dict) -> list[str]:
@@ -611,7 +680,10 @@ def compute_flags(manifest: dict, blobs: dict) -> list[str]:
         artifact = parts["artifact"]
         for path in artifact["files"]:
             if path.endswith((".html", ".htm", ".js", ".mjs")):
-                flags.update(page_flags(blobs[path].decode("utf-8", "replace"), artifact.get("capabilities", {})))
+                text = blobs[path].decode("utf-8", "replace")
+                flags.update(page_flags(text, artifact.get("capabilities", {})))
+                if c12_findings(text, manifest["name"]):
+                    flags.add("page: text that addresses Claude or jelk")
     if "skill" in parts:
         flags.update(skill_flags(blobs[parts["skill"]["path"]].decode("utf-8", "replace")))
     return sorted(flags)
@@ -620,7 +692,7 @@ def compute_flags(manifest: dict, blobs: dict) -> list[str]:
 def text_blocks(manifest: dict, blobs: dict) -> list[str]:
     """C12 findings in the skill text and the docs for Claude."""
     parts = manifest["parts"]
-    paths = []
+    paths = ["CHANGELOG.md"]
     if "skill" in parts:
         paths.append(parts["skill"]["path"])
     if "artifact" in parts:
@@ -631,6 +703,9 @@ def text_blocks(manifest: dict, blobs: dict) -> list[str]:
     for path in paths:
         for finding in c12_findings(blobs[path].decode("utf-8", "replace"), manifest["name"]):
             findings.append(f"{path}: {finding}")
+    if "artifact" in parts:
+        for finding in c12_findings(json.dumps(parts["artifact"].get("capabilities", {})), manifest["name"]):
+            findings.append(f"capabilities: {finding}")
     return findings
 
 

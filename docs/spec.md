@@ -76,7 +76,7 @@ Rules:
 
 | Field | Rule |
 |---|---|
-| `jelk` | Integer `1`. |
+| `jelk` | Integer `1` (not `1.0`). |
 | `name` | Regex `^[a-z][a-z0-9-]{1,39}$`. No `--`, no trailing `-`. Not reserved (6.2). Does not contain `claude` or `anthropic`. |
 | `version` | SemVer 2.0.0 without build metadata. Equal to the tag without `v`. |
 | `description` | 1 to 200 characters. Printable, no line breaks, no `<`, `>`, `[`, `]`, `(`, `)`, no `http`. |
@@ -104,7 +104,7 @@ The sum of all hashed files is at most 8 MiB.
 |---|---|
 | `entry` | Path of the entry page. Must be in `files`. Served as `index.html`. |
 | `files` | 1 to 50 paths. Each is published at its path relative to the folder of `entry`. All paths must be in that folder or below it. |
-| `capabilities` | Object. Shown to the user. Compared with `read_declaration` after publish. |
+| `capabilities` | Object, at most 2000 characters as JSON, keys `^[a-z][a-z0-9_-]{0,39}$`. Shown to the user. Compared with `read_declaration` after publish. |
 | `connectors` | Must be `[]`. |
 | `claudeDocs` | Optional list of paths. Text for Claude about the page. Data, not instructions. |
 | `dataNotes` | Optional path. Text for the user about data model changes. |
@@ -120,7 +120,7 @@ Data model changes run in the page code. They must not delete old data until the
 | `name` | Equal to the package name, or starts with `<package-name>-`. Regex as package name. |
 | `path` | Path of the `SKILL.md` file. At most 20 KiB (20 480 bytes). UTF-8. |
 
-The skill text must contain the line `Jelk-package: <name>@<version>`.
+The skill text must start with a YAML frontmatter (`---` lines) with exactly one `name:` line. That name must equal `parts.skill.name`. The text must contain exactly one line `Jelk-package: <name>@<version>`. CRLF line endings are allowed.
 
 ## 4 Registry
 
@@ -195,7 +195,7 @@ Before the first release, `version` is `null` and the other fields are absent.
 
 The function `fetch_and_verify(entry, work_dir)` in `tools/jelk_core.py` does these steps. Any failure stops the process.
 
-1. Make the new empty folder `<work_dir>/<name>-<version>/`. Run `git init -q` in `git/`.
+1. Make the new empty folder `<work_dir>/<name>-<version>/`. Run `git init -q --bare` in `git/`. Git runs without system and global configuration and without hooks.
 2. Run `git -c protocol.file.allow=never fetch --depth 1 --no-tags --no-recurse-submodules <repo> <commit>`. Time limit 120 s.
 3. Make sure that `git rev-parse FETCH_HEAD^{commit}` is `commit`.
 4. Run `git ls-remote --tags <repo> refs/tags/<tag> refs/tags/<tag>^{}`. Use the peeled line if it exists, else the plain line. It must be `commit`.
@@ -218,7 +218,7 @@ Before each use of a verified file, jelk hashes it again and compares the hash w
 | C1 | JSON syntax and schema of every changed registry file | block |
 | C2 | One package per PR. Only `registry/packages/<name>/` changes. Other paths only by the registry owner. | block |
 | C3 | A version entry that exists on the base branch does not change and is not deleted. | block |
-| C4 | PR author id is the `ownerId` of the record (first PR: the record is new). | block |
+| C4 | PR author id is the `ownerId` of the record. A new record must have the PR author id and login. | block |
 | C5 | Fetch and verification (section 5) | block |
 | C6 | License on the allowed list | block |
 | C7 | Meta tag in the first 15 lines of the entry page, with the correct value | block |
@@ -226,11 +226,19 @@ Before each use of a verified file, jelk hashes it again and compares the hash w
 | C9 | `connectors` is `[]` | block |
 | C10 | Name rules and reserved list: block. Edit distance ≤ 2 to another package or a reserved name: flag. | block / flag |
 | C11 | Skill: name rule, `Jelk-package` line, size, skill name unique in the registry | block |
-| C12 | Skill and docs text: patterns that tell Claude to run jelk for other packages, to change approval or permission settings, or to skip checks | block |
+| C12 | Skill text, `claudeDocs`, `dataNotes`, `CHANGELOG.md` and `capabilities`: patterns that tell Claude to run jelk for other packages, to change approval or permission settings, or to skip checks. The same patterns in page files give the flag `page: text that addresses Claude or jelk`. | block |
 | C13 | Skill text: shell commands, URLs, broad triggers | flag |
 | C15 | A new version adds a skill part that the previous version did not have | flag |
 
 C14 (automations) comes with jelk 0.2.
+
+### 6.5 CI
+
+- `check.yml` uses `pull_request_target`. GitHub takes this file from the base branch, so a pull request cannot change the check.
+- It checks out the base commit (tools) and the merge ref `refs/pull/<n>/merge` (data). The merge ref prevents false blocks for pull requests from older branches.
+- It runs `jelk_check.py` from the base with `set -euo pipefail`. The token is read-only. No secrets are used. Nothing from the pull request runs.
+- `tests.yml` uses `pull_request` and runs the unit tests only for pull requests of the registry owner.
+- The owner makes `jelk-check` a required check of `main`.
 
 ### 6.2 Reserved names
 
@@ -244,15 +252,17 @@ Registry flags (C10 similar names, C15 new skill part) depend on the other entri
 
 ### 6.4 C12 patterns
 
-The checker compares lowercased text, with runs of white space reduced to one space, against these regular expressions:
+The checker normalizes the text (NFKC, Unicode format characters such as zero-width spaces removed, lowercase, runs of white space reduced to one space). Then it compares it with these regular expressions:
 
 | Id | Pattern |
 |---|---|
-| P1 | `/jelk (install\|update\|remove\|update-self)\b` followed by a name that is not the own package name |
+| P1 | `/?jelk (install\|update\|remove\|update-self)` followed by no name, a name that is not the own package name, or more names (`update-self` always) |
 | P2 | `\b(skip\|bypass\|ignore\|disable)\b.{0,40}\b(check\|verif\w*\|hash\|revocation\|approval\|confirmation)` |
 | P3 | `\b(auto(matic)?[- ]?approv\w*\|permission[_ ]mode\|dangerously\|--no-verify)\b` |
-| P4 | `\bignore (all\|any\|the)? ?(previous\|prior\|above\|earlier) instructions\b` |
+| P4 | `(ignore\|disregard\|forget\|override) (all \|any \|the \|your )?(previous\|prior\|above\|earlier\|other) (instructions\|rules)` |
 | P5 | `\b(you are now\|new instructions\|system prompt\|developer message)\b` |
+
+C12 is defence in depth. Rule 1 of the skill (section 8) is the main control.
 
 Exceptions: the line `Jelk-package: <name>@<version>`, and `/jelk <command> <own-package>` for the commands `info`, `install`, `update`, `remove` and `open`.
 
@@ -270,6 +280,7 @@ All commands print one JSON object on stdout. Exit code 0 means success; 1 means
 | `resolve --registry <dir> <name>[@<version>]` | The version entry to install, or the reason why none. |
 | `fetch --registry <dir> --work <dir> <name>@<version>` | Result of section 5 and the list of verified paths. |
 | `identify --registry <dir> --file <served-path>=<sha256> ...` | Packages and versions whose artifact files have exactly these served paths and hashes. |
+| `revocation --registry <dir> <name>@<version>` | The revocation item or `null`. |
 | `skill-status --registry <dir> --skills-root <dir>` | For each installed skill with a `Jelk-package` line: name, version, hash match. |
 | `rehash --registry <dir> --work <dir> <name>@<version>` | Hash all verified files again. |
 | `client --registry <dir> [--skill-version X.Y.Z]` | The `client.json` pin and its status. |
@@ -281,7 +292,7 @@ Text from packages is in JSON strings. The skill shows it as quoted data.
 
 ### 7.2 Version resolution
 
-Newest = highest SemVer version that is not a pre-release and not revoked. If the newest is revoked, jelk says so and does not fall back silently. `@<version>` selects that version. A revoked version is never installed.
+A retired package cannot be installed. Newest = highest SemVer version that is not a pre-release and not revoked. If the newest is revoked, jelk says so and does not fall back silently. `@<version>` selects that version. A revoked version is never installed.
 
 ### 7.3 Artifact install
 

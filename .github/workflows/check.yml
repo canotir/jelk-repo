@@ -1,11 +1,14 @@
-# jelk registry check (docs/spec.md 6, plan v3 5.5).
-# The checker runs from the BASE branch. The PR checkout is data only.
-# The token is read-only. The workflow uses no secrets.
+# jelk registry check (docs/spec.md 6.5).
+# pull_request_target: GitHub takes this workflow file from the BASE branch,
+# so a pull request cannot change the check. The checker also runs from the
+# base branch. The pull request checkout (the merge result) is data only:
+# nothing from it is executed. The token is read-only. No secrets are used.
 name: jelk-check
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -27,30 +30,22 @@ jobs:
           path: base
           persist-credentials: false
 
-      - name: Check out the pull request (data only)
+      - name: Check out the merge result of the pull request (data only)
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           path: pr
           persist-credentials: false
 
       - name: Run the checker from the base branch
+        shell: bash
         env:
           AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          AUTHOR_LOGIN: ${{ github.event.pull_request.user.login }}
         run: |
+          set -euo pipefail
           rm -rf pr/.git
-          python3 -I -B base/tools/jelk_check.py --base base --pr pr --author-id "$AUTHOR_ID" | tee report.json
-
-  tests:
-    # The unit tests run PR code. They run only for pull requests of the registry owner.
-    name: jelk-tests
-    if: github.event.pull_request.user.id == 256996832
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - name: Run the unit tests
-        run: python3 -m unittest discover -s tests -v
+          python3 -I -B base/tools/jelk_check.py --base base --pr pr \
+            --author-id "$AUTHOR_ID" --author-login "$AUTHOR_LOGIN" > report.json \
+            || { cat report.json; exit 1; }
+          cat report.json

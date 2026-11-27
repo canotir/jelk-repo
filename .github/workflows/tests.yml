@@ -1,0 +1,24 @@
+# Unit tests of the tools. They run PR code, so this workflow uses
+# pull_request (no base-branch trust) and runs only for the registry owner.
+name: jelk-tests
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: jelk-tests
+    if: github.event.pull_request.user.id == 256996832
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run the unit tests
+        shell: bash
+        run: python3 -B -m unittest discover -s tests -v

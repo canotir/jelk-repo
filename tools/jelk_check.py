@@ -73,7 +73,7 @@ def load_from(files: dict, path: str, label: str):
     return core.parse_json_bytes(data, label)
 
 
-def check(base: Path, pr: Path, author_id: int, allow_local: bool = False) -> Report:
+def check(base: Path, pr: Path, author_id: int, author_login: str, allow_local: bool = False) -> Report:
     report = Report()
     base_files = tree_files(base)
     pr_files = tree_files(pr)
@@ -83,6 +83,7 @@ def check(base: Path, pr: Path, author_id: int, allow_local: bool = False) -> Re
         return report
 
     maintainers = load_from(base_files, MAINTAINERS_PATH, "maintainers.json")
+    core.validate_maintainers(maintainers)
     is_owner = author_id == maintainers.get("ownerId")
     reserved = load_from(base_files, RESERVED_PATH, "reserved.json")
 
@@ -98,12 +99,14 @@ def check(base: Path, pr: Path, author_id: int, allow_local: bool = False) -> Re
     if changed == [REVOKED_PATH]:
         report.notes.append("revocation fast path: package fetches skipped")
         return report
-    for path in (RESERVED_PATH, MAINTAINERS_PATH, "registry/client.json"):
-        if path in changed and path in pr_files:
+    validators = {RESERVED_PATH: core.validate_reserved, MAINTAINERS_PATH: core.validate_maintainers,
+                  "registry/client.json": lambda data: core.validate_client(data, allow_local)}
+    for path, validator in validators.items():
+        if path in changed:
             try:
-                load_from(pr_files, path, path)
-            except core.JelkError as error:
-                report.block("C1", str(error))
+                validator(load_from(pr_files, path, path))
+            except (core.JelkError, KeyError) as error:
+                report.block("C1", f"{path}: {error}")
 
     package_paths = [path for path in changed if path.startswith(PACKAGES_DIR)]
     names = sorted({path[len(PACKAGES_DIR):].split("/", 1)[0] for path in package_paths})
@@ -111,16 +114,20 @@ def check(base: Path, pr: Path, author_id: int, allow_local: bool = False) -> Re
         report.block("C2", f"one package per pull request; this one changes {names}")
         return report
     if names:
-        check_package(names[0], package_paths, base_files, pr_files, author_id, is_owner, reserved, report,
-                      allow_local)
+        check_package(names[0], package_paths, base_files, pr_files, author_id, author_login, is_owner, reserved,
+                      report, allow_local)
     return report
 
 
-def check_package(name, paths, base_files, pr_files, author_id, is_owner, reserved, report, allow_local):
+def check_package(name, paths, base_files, pr_files, author_id, author_login, is_owner, reserved, report,
+                  allow_local):
     prefix = f"{PACKAGES_DIR}{name}/"
     record_path = prefix + "package.json"
     for path in paths:
         rest = path[len(prefix):]
+        if path in pr_files and pr_files[path] == b"<symlink>":
+            report.block("C2", f"{path}: symlinks are not allowed")
+            return
         if path == prefix.rstrip("/") or "/" in rest or not rest.endswith(".json"):
             report.block("C2", f"{path}: only package.json and <version>.json are allowed in a package folder")
             return
@@ -148,8 +155,8 @@ def check_package(name, paths, base_files, pr_files, author_id, is_owner, reserv
             report.block("C10", problem)
             return
         check_similar_names(name, base_files, reserved, report)
-        if record["ownerId"] != author_id:
-            report.block("C4", "a new package record must name the pull request author as owner")
+        if record["ownerId"] != author_id or record["ownerLogin"] != author_login:
+            report.block("C4", "a new package record must name the pull request author (id and login) as owner")
     else:
         if record_path in paths and not is_owner:
             report.block("C2", "only the registry owner may change a package record")
@@ -247,10 +254,11 @@ def main(argv=None) -> int:
     parser.add_argument("--base", required=True, help="checkout of the base branch")
     parser.add_argument("--pr", required=True, help="checkout of the pull request (data only)")
     parser.add_argument("--author-id", required=True, type=int, help="numeric GitHub id of the PR author")
+    parser.add_argument("--author-login", required=True, help="GitHub login of the PR author")
     parser.add_argument("--test-allow-local", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
-        report = check(Path(args.base), Path(args.pr), args.author_id, args.test_allow_local)
+        report = check(Path(args.base), Path(args.pr), args.author_id, args.author_login, args.test_allow_local)
     except (core.JelkError, KeyError, OSError) as error:
         report = Report()
         report.block("C1", f"checker stopped: {error}")

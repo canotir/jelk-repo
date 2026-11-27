@@ -89,7 +89,7 @@ class Registry:
                              "license": entry["license"], "review": entry.get("review"),
                              "revoked": item})
         return {"name": name, "description": newest["description"] if newest else None,
-                "owner": package["record"]["ownerLogin"], "repo": package["record"]["repo"],
+                "owner": package["record"]["ownerLogin"], "ownerId": package["record"]["ownerId"], "repo": package["record"]["repo"],
                 "status": package["record"]["status"], "newest": newest["version"] if newest else None,
                 "newestNote": note, "versions": versions,
                 "packageRevoked": self.revocation(name, "*") if any(
@@ -133,11 +133,15 @@ def resolve(registry, spec):
     name, version = parse_spec(spec)
     if name not in registry.packages:
         raise core.JelkError(f"package '{name}' is not in the registry")
+    if registry.packages[name]["record"]["status"] != "active" and version is None:
+        raise core.JelkError(f"package '{name}' is retired")
     if version is None:
         entry, note = registry.newest(name)
         if entry is None:
             raise core.JelkError(note)
         return entry
+    if registry.packages[name]["record"]["status"] != "active":
+        raise core.JelkError(f"package '{name}' is retired")
     entry = registry.packages[name]["versions"].get(version)
     if entry is None:
         raise core.JelkError(f"version {version} of '{name}' is not in the registry")
@@ -159,7 +163,8 @@ def cmd_fetch(registry, args):
     out = {"name": entry["name"], "version": entry["version"], "verified": result["verified"],
            "kinds": entry["kinds"], "flags": entry["flags"], "license": entry["license"],
            "capabilities": entry["capabilities"], "description": entry["description"],
-           "owner": registry.packages[entry["name"]]["record"]["ownerLogin"], "review": entry.get("review"),
+           "owner": registry.packages[entry["name"]]["record"]["ownerLogin"],
+           "ownerId": registry.packages[entry["name"]]["record"]["ownerId"], "review": entry.get("review"),
            "firstVersion": len(registry.packages[entry["name"]]["versions"]) == 1}
     parts = manifest["parts"]
     if "artifact" in parts:
@@ -186,11 +191,19 @@ def cmd_rehash(registry, args):
     return {"ok": True, "files": len(entry["files"])}
 
 
+def cmd_revocation(registry, args):
+    name, version = parse_spec(args.spec)
+    if core.name_problem(name) or version is None or core.parse_semver(version) is None:
+        raise core.JelkError("give <name>@<version>")
+    return {"name": name, "version": version, "revoked": registry.revocation(name, version),
+            "known": name in registry.packages}
+
+
 def cmd_identify(registry, args):
     live = {}
     for item in args.file:
         served, _, digest = item.partition("=")
-        if not SHA256_HEX_RE.match(digest):
+        if core.path_problem(served) or not SHA256_HEX_RE.match(digest):
             raise core.JelkError(f"bad sha256 for {served!r}")
         live[served] = "sha256:" + digest
     matches = []
@@ -213,7 +226,7 @@ def cmd_skill_status(registry, args):
     for path in sorted(root.glob("**/SKILL.md")):
         data = path.read_bytes()[: core.MAX_SKILL_SIZE_BYTES + 1]
         text = data.decode("utf-8", "replace")
-        lines = core.SKILL_LINE_RE.findall(text)
+        lines = core.SKILL_LINE_RE.findall(text.replace("\r\n", "\n"))
         if len(lines) != 1:
             continue
         name, version = lines[0]
@@ -230,6 +243,7 @@ def cmd_skill_status(registry, args):
 
 def cmd_client(registry, args):
     pin = core.load_json_file(registry.root / "registry" / "client.json")
+    core.validate_client(pin, args.test_allow_local)
     installed = args.skill_version
     if pin.get("version") is None:
         return {"pin": pin, "status": "no release"}
@@ -241,13 +255,9 @@ def cmd_client(registry, args):
 
 def cmd_fetch_client(registry, args):
     pin = core.load_json_file(registry.root / "registry" / "client.json")
+    core.validate_client(pin, args.test_allow_local)
     if pin.get("version") is None:
         raise core.JelkError("client.json has no release")
-    for key in ("repo", "tag", "commit", "files"):
-        if key not in pin:
-            raise core.JelkError(f"client.json: missing '{key}'")
-    if pin["tag"] != "v" + pin["version"] or not core.COMMIT_RE.match(pin["commit"]):
-        raise core.JelkError("client.json: bad tag or commit")
     work = Path(args.work) / f"jelk-client-{pin['version']}"
     if work.exists():
         raise core.JelkError(f"{work} exists already. Use a new folder.")
@@ -289,13 +299,14 @@ def main(argv=None) -> int:
     rehash = sub.add_parser("rehash")
     rehash.add_argument("spec")
     rehash.add_argument("--work", required=True)
+    sub.add_parser("revocation").add_argument("spec")
     sub.add_parser("identify").add_argument("--file", action="append", required=True, metavar="PATH=SHA256")
     sub.add_parser("skill-status").add_argument("--skills-root", required=True)
     sub.add_parser("client").add_argument("--skill-version")
     sub.add_parser("fetch-client").add_argument("--work", required=True)
     args = parser.parse_args(argv)
     commands = {"index": cmd_index, "search": cmd_search, "info": cmd_info, "resolve": cmd_resolve,
-                "fetch": cmd_fetch, "rehash": cmd_rehash, "identify": cmd_identify,
+                "fetch": cmd_fetch, "rehash": cmd_rehash, "revocation": cmd_revocation, "identify": cmd_identify,
                 "skill-status": cmd_skill_status, "client": cmd_client, "fetch-client": cmd_fetch_client}
     try:
         registry = Registry(Path(args.registry), Path(args.revoked) if args.revoked else None, args.test_allow_local)

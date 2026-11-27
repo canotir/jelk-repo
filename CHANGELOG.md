@@ -8,4 +8,5 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 - Add the specification 0.1 (`docs/spec.md`), the schemas and the registry data files.
 - Add `tools/jelk_core.py`, `jelk_entry.py`, `jelk_check.py` (C1 to C13, C15) and `jelk_client.py`.
 - Add unit tests with fixture packages (`tests/test_jelk.py`).
+- Apply the findings of the clean-subagent review (2026-11-27): `pull_request_target`, pipefail, skill frontmatter check, owner login check, more C12 scope, input validation.
 - Add the CI workflow `.github/workflows/check.yml`. The checker runs from the base branch.
