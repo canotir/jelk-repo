@@ -677,8 +677,68 @@ class ClientTests(FixtureTest):
         self.assertEqual(states, [("artifact", "1.0.0", "unchanged", True), ("artifact", "1.1.0", "edited", False),
                                   ("skill", "1.1.0", "unchanged", False)])
         artifacts.write_text(json.dumps({"artifacts": [{"slug": "bad", "url": "x", "files": {}}]}))
-        self.assertEqual(self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",
-                                   str(skills), "--now-utc", "2026-11-27T16:00:00Z")[0], 1)
+        code, result = self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",
+                                 str(skills), "--now-utc", "2026-11-27T16:00:00Z")
+        self.assertEqual(code, 0, result)
+        self.assertEqual(result["skipped"], [{"item": 0, "problem": "bad slug"}])
+
+    def test_unchanged_part_gets_highest_version(self):
+        repo = self.fx.package_repo(package_files())
+        entries = [make_entry(repo)]
+        for version in ("1.9.0", "1.10.0"):
+            # Only the changelog changes: the page and the skill body stay the same.
+            (repo / "CHANGELOG.md").write_text(f"# Changelog\n\n## {version}\n")
+            (repo / "jelk.json").write_text(json.dumps(manifest(version=version)))
+            (repo / "artifact/index.html").write_text(page(version="1.0.0"))
+            run_git(repo, "commit", "-q", "-am", version)
+            run_git(repo, "tag", f"v{version}")
+        # Repository manifests need the meta tag and Jelk-package line of each version; use registry-side ones.
+        entries = []
+        for version in ("1.0.0", "1.9.0", "1.10.0"):
+            commit = run_git(repo, "rev-parse", f"v{version}")
+            m = manifest(version=version)
+            entries.append(jelk_entry.build_entry(str(repo), None, None, allow_local=True, commit=commit, manifest=m))
+        registry = self.fx.registry(entries, [record_for(repo)])
+        page_sha = entries[0]["files"]["artifact/index.html"][7:]
+        js_sha = entries[0]["files"]["artifact/app.js"][7:]
+        found = self.call(registry, "identify", "--file", f"index.html={page_sha}", "--file", f"app.js={js_sha}")[1]
+        self.assertEqual([m["version"] for m in found["matches"]], ["1.10.0", "1.9.0", "1.0.0"])
+        skills = self.fx.new_dir("skills")
+        (skills / "demo").mkdir()
+        (skills / "demo" / "SKILL.md").write_text(skill_text(version="1.0.0"))
+        status = self.call(registry, "skill-status", "--skills-root", str(skills))[1]["skills"]
+        self.assertEqual(status[0]["version"], "1.10.0")
+
+    def test_bad_entry_does_not_break_commands(self):
+        repo, entries = self.versions_repo()
+        registry = self.fx.registry(entries, [record_for(repo)])
+        broken = dict(entries[0], version="9.9.9", artifact="x")
+        write_json(registry / "registry" / "packages" / "demo" / "9.9.9.json", broken)
+        missing = dict(entries[0], version="9.9.8")
+        missing["artifact"] = dict(missing["artifact"], files=["artifact/index.html", "artifact/gone.js"])
+        write_json(registry / "registry" / "packages" / "demo" / "9.9.8.json", missing)
+        code, result = self.call(registry, "index")
+        self.assertEqual(code, 0, result)
+        self.assertEqual(len(result["registryErrors"]), 2)
+        self.assertEqual(result["packages"][0]["newest"], "1.1.0")
+
+    def test_star_revocation_of_edited_skill(self):
+        repo, entries = self.versions_repo()
+        revoked = {"revoked": [{"name": "demo", "version": "*", "reason": "Bad.", "date": "2026-11-27",
+                                "remove": "Delete it."}]}
+        registry = self.fx.registry(entries, [record_for(repo)], revoked)
+        skills = self.fx.new_dir("skills")
+        (skills / "demo").mkdir()
+        (skills / "demo" / "SKILL.md").write_text(skill_text() + "local edit\n")
+        item = self.call(registry, "skill-status", "--skills-root", str(skills))[1]["skills"][0]
+        self.assertEqual((item["status"], item["version"]), ("edited", None))
+        self.assertEqual(item["revoked"]["reason"], "Bad.")
+
+    def test_search_with_several_words_in_one_argument(self):
+        repo, entries = self.versions_repo()
+        registry = self.fx.registry(entries, [record_for(repo)])
+        self.assertEqual([r["name"] for r in self.call(registry, "search", "demo package")[1]["results"]], ["demo"])
+        self.assertEqual(self.call(registry, "search", "demo missing")[1]["results"], [])
 
 
 class RegistrySideTests(FixtureTest):

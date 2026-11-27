@@ -138,7 +138,7 @@ The package `jelk` has a repository manifest: `jelk.json` in `canotir/jelk`. jel
 - The client commands must stay compatible with older jelk skills, or `self` must report an update before the skill uses a changed command.
 
 - Skill part: `skill/SKILL.md` (skill name `jelk`, line `Jelk-package: jelk@<version>`).
-- Artifact part: `artifact/index.html`, capability `db` (read: view, write: owner).
+- Artifact part: `artifact/index.html`, capability `db` (read: owner, write: owner). Only the owner reads the page data, because `jelk/state` lists the titles and links of all pages and skills of the user.
 - The name `jelk` is reserved. Only the registry owner uses it (`jelk_entry.py --allow-reserved`).
 - C12 pattern P1 (section 5.4) does not apply to the package `jelk`, because its text must name jelk commands.
 
@@ -363,7 +363,7 @@ The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/s
 }
 ```
 
-The client validates each input value (slug, URL, paths, hashes, meta tag) before it writes the document. The page shows all values as text. It links only `https://claude.ai/artifact/…` and `https://github.com/<owner>/<repo>` URLs.
+The client validates each input value (slug, URL, paths, hashes, meta tag). It skips a bad item and lists it in `skipped`. When it loads the registry, it checks each entry in full (structure, manifest rules, agreement with the manifest) and lists a bad entry in `registryErrors`. Several versions can share a page file or a skill text: the client then reports the highest version. The page shows all values as text. It links only `https://claude.ai/artifact/…` and `https://github.com/<owner>/<repo>` URLs.
 
 ### 7.5 Rules that the skill always obeys
 

@@ -54,9 +54,13 @@ class Registry:
             try:
                 entry = core.load_json_file(path)
                 core.validate_entry(entry, allow_local_repos=allow_local)
+                # A full check, so that one bad entry cannot break all commands.
+                manifest = core.manifest_from_entry(entry)
+                core.validate_manifest(manifest)
+                core.compare_manifest_entry(manifest, entry)
                 if entry["name"] != folder.name or f"{entry['version']}.json" != path.name or entry["repo"] != record["repo"]:
                     raise core.JelkError("entry does not match its path or record")
-            except (core.JelkError, OSError) as error:
+            except (core.JelkError, OSError, TypeError, KeyError, AttributeError, ValueError) as error:
                 self.errors.append(f"{folder.name}/{path.name}: {error}")
                 continue
             versions[entry["version"]] = entry
@@ -112,7 +116,7 @@ def cmd_index(registry, args):
 
 
 def cmd_search(registry, args):
-    words = [word.lower() for word in args.words]
+    words = " ".join(args.words).lower().split()
     results = []
     for name in sorted(registry.packages):
         summary = registry.summary(name)
@@ -226,7 +230,10 @@ def find_skills(registry, root: Path) -> list[dict]:
     for name, package in registry.packages.items():
         for version, entry in package["versions"].items():
             if "skill" in entry:
-                by_digest[entry["skill"]["digest"]] = (name, version)
+                # Several versions can share one skill text: keep the highest version.
+                current = by_digest.get(entry["skill"]["digest"])
+                if current is None or core.parse_semver(version) > core.parse_semver(current[1]):
+                    by_digest[entry["skill"]["digest"]] = (name, version)
                 by_name.setdefault(entry["skill"]["name"], name)
     found = []
     if not root.exists():
@@ -245,7 +252,7 @@ def find_skills(registry, root: Path) -> list[dict]:
         else:
             continue
         found.append({"skill": skill_name, "package": name, "version": version, "status": status,
-                      "revoked": registry.revocation(name, version) if version else None})
+                      "revoked": registry.revocation(name, version or "*")})
     return found
 
 
@@ -263,7 +270,8 @@ def identify_files(registry, live: dict) -> list[dict]:
             if artifact and {core.served_path(artifact, path): entry["files"][path]
                              for path in artifact["files"]} == live:
                 matches.append({"name": name, "version": version})
-    return matches
+    # Several versions can share one page file: the highest version comes first.
+    return sorted(matches, key=lambda m: core.parse_semver(m["version"]), reverse=True)
 
 
 def cmd_self(registry, args):
@@ -278,6 +286,23 @@ def cmd_self(registry, args):
         raise core.JelkError("bad skill version")
     newer = core.parse_semver(newest["version"]) > installed
     return {"status": "update available" if newer else "current", "newest": newest["version"]}
+
+
+def artifact_item_problem(item) -> str | None:
+    """Return a problem text for one item of the artifacts file, or None."""
+    if not isinstance(item, dict):
+        return "item is not an object"
+    if not (isinstance(item.get("slug"), str) and SLUG_RE.match(item["slug"])):
+        return "bad slug"
+    if not (isinstance(item.get("url"), str) and ARTIFACT_URL_RE.match(item["url"])):
+        return "bad url"
+    files = item.get("files") or {}
+    if not isinstance(files, dict):
+        return "files is not an object"
+    for path, digest in files.items():
+        if core.path_problem(path) or not (isinstance(digest, str) and SHA256_HEX_RE.match(digest)):
+            return "bad file path or sha256"
+    return None
 
 
 def cmd_page_state(registry, args):
@@ -295,23 +320,16 @@ def cmd_page_state(registry, args):
     if not isinstance(items, list) or len(items) > MAX_INSTALLED_ARTIFACTS:
         raise core.JelkError(f"artifacts file: needs {{'artifacts': [...]}} with at most {MAX_INSTALLED_ARTIFACTS} items")
     installed = {name: [] for name in registry.packages}
-    for item in items:
-        if not isinstance(item, dict):
-            raise core.JelkError("artifacts file: each item must be an object")
-        slug, url, title = item.get("slug"), item.get("url"), item.get("title")
-        if not (isinstance(slug, str) and SLUG_RE.match(slug)):
-            raise core.JelkError("artifacts file: bad slug")
-        if not (isinstance(url, str) and ARTIFACT_URL_RE.match(url)):
-            raise core.JelkError("artifacts file: bad url")
-        title = title[:120] if isinstance(title, str) else ""
-        files = item.get("files") or {}
-        if not isinstance(files, dict):
-            raise core.JelkError("artifacts file: files must be an object")
-        live = {}
-        for path, digest in files.items():
-            if core.path_problem(path) or not (isinstance(digest, str) and SHA256_HEX_RE.match(digest)):
-                raise core.JelkError("artifacts file: bad file path or sha256")
-            live[path] = "sha256:" + digest
+    skipped = []
+    for index, item in enumerate(items):
+        # A bad item is skipped and reported, so that one page cannot stop the whole state.
+        problem = artifact_item_problem(item)
+        if problem:
+            skipped.append({"item": index, "problem": problem})
+            continue
+        slug, url = item["slug"], item["url"]
+        title = item["title"][:120] if isinstance(item.get("title"), str) else ""
+        live = {path: "sha256:" + digest for path, digest in (item.get("files") or {}).items()}
         matches = identify_files(registry, live) if live else []
         if matches:
             name, version, state = matches[0]["name"], matches[0]["version"], "unchanged"
@@ -349,7 +367,7 @@ def cmd_page_state(registry, args):
             "revokedVersions": [item["version"] for item in summary["versions"] if item["revoked"]],
             "installed": installed[name],
         })
-    return {"document": {"schema": PAGE_SCHEMA, "updatedUtc": args.now_utc,
+    return {"skipped": skipped, "document": {"schema": PAGE_SCHEMA, "updatedUtc": args.now_utc,
                          "registryCommit": registry_commit(registry.root), "packages": packages}}
 
 
@@ -390,6 +408,9 @@ def main(argv=None) -> int:
         code = 0
     except (core.JelkError, OSError, KeyError) as error:
         result = {"ok": False, "kind": getattr(error, "kind", "failed"), "error": str(error)}
+        code = 1
+    except Exception as error:  # noqa: BLE001 - the skill must always get one JSON object
+        result = {"ok": False, "kind": "failed", "error": f"internal error: {type(error).__name__}: {error}"}
         code = 1
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return code
