@@ -280,9 +280,9 @@ def served_path(artifact: dict, path: str) -> str:
     return path[len(folder) + 1:] if folder else path
 
 
-def manifest_paths(manifest: dict) -> list[str]:
+def manifest_paths(manifest: dict, repo_manifest: bool = True) -> list[str]:
     """All paths that the entry must hash, sorted."""
-    paths = set(REQUIRED_FILES)
+    paths = set(REQUIRED_FILES) if repo_manifest else set(REQUIRED_FILES) - {"jelk.json"}
     parts = manifest["parts"]
     if "artifact" in parts:
         artifact = parts["artifact"]
@@ -305,17 +305,44 @@ def entry_fields_from_manifest(manifest: dict) -> dict:
         "description": manifest["description"],
     }
     if "artifact" in parts:
-        fields["artifact"] = {"entry": parts["artifact"]["entry"], "files": list(parts["artifact"]["files"])}
+        artifact = parts["artifact"]
+        fields["artifact"] = {"entry": artifact["entry"], "files": list(artifact["files"])}
+        for key in ("claudeDocs", "dataNotes"):
+            if key in artifact:
+                fields["artifact"][key] = artifact[key]
     if "skill" in parts:
         fields["skill"] = {"name": parts["skill"]["name"], "path": parts["skill"]["path"]}
+    if "homepage" in manifest:
+        fields["homepage"] = manifest["homepage"]
     return fields
+
+
+def manifest_from_entry(entry: dict) -> dict:
+    """Build the manifest of a registry-side package (no jelk.json in the package repository)."""
+    parts = {}
+    if "artifact" in entry:
+        artifact = dict(entry["artifact"])
+        artifact["capabilities"] = entry["capabilities"]
+        artifact["connectors"] = []
+        parts["artifact"] = artifact
+    if "skill" in entry:
+        parts["skill"] = {"name": entry["skill"]["name"], "path": entry["skill"]["path"]}
+    manifest = {"jelk": 1, "name": entry["name"], "version": entry["version"], "description": entry["description"],
+                "license": entry["license"], "parts": parts}
+    if "homepage" in entry:
+        manifest["homepage"] = entry["homepage"]
+    return manifest
+
+
+def has_repo_manifest(entry: dict) -> bool:
+    return "jelk.json" in entry["files"]
 
 
 # ----------------------------------------------------------- registry records
 
-ENTRY_REQUIRED = ("name", "version", "repo", "tag", "commit", "files", "kinds", "capabilities", "license",
+ENTRY_REQUIRED = ("name", "version", "repo", "commit", "files", "kinds", "capabilities", "license",
                   "description", "flags")
-ENTRY_OPTIONAL = ("artifact", "skill", "review")
+ENTRY_OPTIONAL = ("tag", "homepage", "artifact", "skill", "review")
 
 
 def validate_entry(entry, allow_local_repos: bool = False) -> None:
@@ -325,7 +352,7 @@ def validate_entry(entry, allow_local_repos: bool = False) -> None:
         raise JelkError("entry: bad name")
     if parse_semver(entry["version"]) is None:
         raise JelkError("entry: version is not SemVer")
-    if entry["tag"] != "v" + entry["version"]:
+    if "tag" in entry and entry["tag"] != "v" + entry["version"]:
         raise JelkError("entry: tag must be 'v' + version")
     _check_repo(entry["repo"], allow_local_repos, "entry")
     if not isinstance(entry["commit"], str) or not COMMIT_RE.match(entry["commit"]):
@@ -342,6 +369,11 @@ def validate_entry(entry, allow_local_repos: bool = False) -> None:
         raise JelkError("entry: flags must be a list of strings")
     if entry["flags"] != sorted(set(entry["flags"])):
         raise JelkError("entry: flags must be sorted and unique")
+    if "skill" in entry:
+        skill = entry["skill"]
+        _require_keys(skill, ("name", "path", "digest"), (), "entry.skill")
+        if not isinstance(skill["digest"], str) or not HASH_RE.match(skill["digest"]):
+            raise JelkError("entry.skill.digest must be sha256:<64 hex>")
     if "review" in entry:
         review = entry["review"]
         _require_keys(review, ("pr", "date"), (), "entry.review")
@@ -403,23 +435,6 @@ def validate_reserved(data) -> None:
             raise JelkError(f"reserved.json: {key} must be a list of short strings")
 
 
-def validate_client(data, allow_local_repos: bool = False) -> None:
-    if data.get("version") is None:
-        _require_keys(data, ("repo", "version"), (), "client.json")
-        return
-    _require_keys(data, ("repo", "version", "tag", "commit", "files"), (), "client.json")
-    _check_repo(data["repo"], allow_local_repos, "client.json")
-    if parse_semver(data["version"]) is None or data["tag"] != "v" + data["version"]:
-        raise JelkError("client.json: version must be SemVer and tag 'v' + version")
-    if not isinstance(data["commit"], str) or not COMMIT_RE.match(data["commit"]):
-        raise JelkError("client.json: bad commit")
-    if not isinstance(data["files"], dict) or not data["files"]:
-        raise JelkError("client.json: files must be a non-empty object")
-    for path, digest in data["files"].items():
-        if path_problem(path) or not isinstance(digest, str) or not HASH_RE.match(digest):
-            raise JelkError(f"client.json: bad file {path!r}")
-
-
 def is_revoked(revoked: dict, name: str, version: str):
     """Return the revocation item for name@version, or None."""
     for item in revoked.get("revoked", []):
@@ -471,7 +486,8 @@ def c12_findings(text: str, own_name: str) -> list[str]:
     lines = [line for line in text.splitlines() if not SKILL_LINE_RE.match(line.strip())]
     norm = normalize_text("\n".join(lines))
     findings = []
-    for match in _SKILL_P1.finditer(norm):
+    # The package "jelk" is the client itself. Its text must name jelk commands (owner-only name).
+    for match in ([] if own_name == "jelk" else _SKILL_P1.finditer(norm)):
         command, words = match.group(1), match.group(2).split()
         target_name = words[0].split("@", 1)[0].rstrip(".") if words else ""
         extra = [word.rstrip(".,;:") for word in words[1:6]]
@@ -591,7 +607,7 @@ def fetch_and_verify(entry: dict, work_dir: Path, reserved: dict | None = None, 
         raise JelkError(f"{base} exists already. Use a new folder.")
     verified = base / "verified"
     fetch_commit(entry["repo"], entry["commit"], base / "git", allow_local)
-    if remote_tag_commit(entry["repo"], entry["tag"], allow_local) != entry["commit"]:
+    if "tag" in entry and remote_tag_commit(entry["repo"], entry["tag"], allow_local) != entry["commit"]:
         raise JelkError(f"tag {entry['tag']} does not point at the commit of the entry")
     total = 0
     blobs = {}
@@ -603,12 +619,13 @@ def fetch_and_verify(entry: dict, work_dir: Path, reserved: dict | None = None, 
         if sha256_hex(data) != digest:
             raise JelkError(f"{path}: hash does not match the entry")
         blobs[path] = data
-    manifest = parse_json_bytes(blobs["jelk.json"], "jelk.json") if "jelk.json" in blobs else None
-    if manifest is None:
-        raise JelkError("entry does not list jelk.json")
+    repo_manifest = has_repo_manifest(entry)
+    manifest = parse_json_bytes(blobs["jelk.json"], "jelk.json") if repo_manifest else manifest_from_entry(entry)
     validate_manifest(manifest, reserved)
     compare_manifest_entry(manifest, entry)
-    check_parts(manifest, blobs)
+    check_parts(manifest, blobs, repo_manifest)
+    if "skill" in entry and entry["skill"].get("digest") != skill_digest(blobs[entry["skill"]["path"]]):
+        raise JelkError("skill: normalized digest does not match the entry")
     verified.mkdir(parents=True)
     root = verified.resolve()
     for path, data in blobs.items():
@@ -624,21 +641,30 @@ def fetch_and_verify(entry: dict, work_dir: Path, reserved: dict | None = None, 
 def compare_manifest_entry(manifest: dict, entry: dict) -> None:
     if manifest["name"] != entry["name"] or manifest["version"] != entry["version"]:
         raise JelkError("jelk.json name or version does not match the entry")
-    if sorted(entry["files"]) != manifest_paths(manifest):
+    if sorted(entry["files"]) != manifest_paths(manifest, has_repo_manifest(entry)):
         raise JelkError("entry files are not exactly jelk.json, LICENSE, CHANGELOG.md and the manifest paths")
     for key, value in entry_fields_from_manifest(manifest).items():
-        if entry.get(key) != value:
+        current = entry.get(key)
+        if key == "skill" and isinstance(current, dict):
+            current = {k: v for k, v in current.items() if k != "digest"}
+        if current != value:
             raise JelkError(f"entry field '{key}' does not match jelk.json")
+    if "homepage" in entry and "homepage" not in manifest:
+        raise JelkError("entry field 'homepage' has no value in jelk.json")
     for key in ("artifact", "skill"):
         if key in entry and key not in manifest["parts"]:
             raise JelkError(f"entry field '{key}' has no part in jelk.json")
 
 
-def check_parts(manifest: dict, blobs: dict) -> None:
-    """Part rules that need file content: C7 meta tag, C11 skill line and size."""
+def check_parts(manifest: dict, blobs: dict, repo_manifest: bool = True) -> None:
+    """Part rules that need file content: C7 meta tag, C11 skill line and size.
+
+    A registry-side package (repo_manifest False) predates jelk. It needs no meta tag
+    and no Jelk-package line: jelk identifies its copies by hash.
+    """
     parts = manifest["parts"]
     own = f"{manifest['name']}@{manifest['version']}"
-    if "artifact" in parts:
+    if "artifact" in parts and repo_manifest:
         text = blobs[parts["artifact"]["entry"]].decode("utf-8", "replace")
         head = "\n".join(text.splitlines()[:META_TAG_MAX_LINE])
         match = META_TAG_RE.search(head)
@@ -655,10 +681,44 @@ def check_parts(manifest: dict, blobs: dict) -> None:
             raise JelkError("skill: not UTF-8 (C11)") from None
         text = text.replace("\r\n", "\n")
         lines = SKILL_LINE_RE.findall(text)
-        if lines != [(manifest["name"], manifest["version"])]:
+        if repo_manifest and lines != [(manifest["name"], manifest["version"])]:
             raise JelkError(f"skill: needs exactly one line 'Jelk-package: {own}' (C11)")
         if skill_frontmatter_name(text) != parts["skill"]["name"]:
             raise JelkError("skill: the frontmatter must start the file and its name must equal parts.skill.name (C11)")
+
+
+def split_skill(text: str):
+    """Return (frontmatter dict of simple 'key: value' lines, body) of a skill text, or (None, text)."""
+    text = text.replace("\r\n", "\n")
+    if not text.startswith("---\n"):
+        return None, text
+    end = text.find("\n---", 4)
+    if end < 0:
+        return None, text
+    fields = {}
+    for line in text[4:end].split("\n"):
+        key, sep, value = line.partition(":")
+        if sep and re.match(r"^[a-z][a-z0-9_-]*$", key.strip()):
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            fields[key.strip()] = value
+    body = text[end + 4:]
+    return fields, body
+
+
+def skill_digest(data: bytes) -> str:
+    """Normalized digest of a skill: name, description and body.
+
+    A saved skill can differ in bytes from its source: quotes around frontmatter values
+    and the final newline change. This digest ignores these differences.
+    """
+    fields, body = split_skill(data.decode("utf-8", "replace"))
+    fields = fields or {}
+    lines = [line.rstrip() for line in body.strip("\n").split("\n")]
+    canonical = json.dumps({"name": fields.get("name", ""), "description": fields.get("description", ""),
+                            "body": "\n".join(lines).rstrip()}, sort_keys=True, ensure_ascii=False)
+    return sha256_hex(canonical.encode("utf-8"))
 
 
 def skill_frontmatter_name(text: str):

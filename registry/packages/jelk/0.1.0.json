@@ -1,0 +1,45 @@
+{
+  "name": "jelk",
+  "version": "0.1.0",
+  "repo": "https://github.com/canotir/jelk",
+  "commit": "b032777cac65f21fb6e8235a0f7e16ff00851c27",
+  "files": {
+    "CHANGELOG.md": "sha256:c31089509ebdf3513421011fdb2df100151b041bdd769437346a20921600db0c",
+    "LICENSE": "sha256:f8ea810f16800f946fb685f7387f42a22878a5e7acdf2a9a083df2f936f26571",
+    "artifact/index.html": "sha256:7f11f72b2bbf10bcaf3e397259192c37f6f8d302e47610bc9eb39cf26522d8b5",
+    "skill/jelk/SKILL.md": "sha256:bb904e57e46913799a486280b0143a4bafc0db45e7cb56d6c5148044c1620d5c"
+  },
+  "kinds": [
+    "artifact",
+    "skill"
+  ],
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "",
+          "read": "view",
+          "write": "owner"
+        }
+      ]
+    }
+  },
+  "license": "MIT",
+  "description": "The jelk package manager: the jelk skill and the jelk store page with installed packages, versions and updates.",
+  "artifact": {
+    "entry": "artifact/index.html",
+    "files": [
+      "artifact/index.html"
+    ]
+  },
+  "skill": {
+    "name": "jelk",
+    "path": "skill/jelk/SKILL.md",
+    "digest": "sha256:42645cb7f78664379f15ad659fff3060a313df770d5b9847db13b0032e81d8fe"
+  },
+  "homepage": "https://github.com/canotir/jelk",
+  "flags": [
+    "page: external URL claude.ai",
+    "skill: contains URLs"
+  ]
+}

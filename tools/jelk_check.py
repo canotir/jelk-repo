@@ -99,8 +99,7 @@ def check(base: Path, pr: Path, author_id: int, author_login: str, allow_local: 
     if changed == [REVOKED_PATH]:
         report.notes.append("revocation fast path: package fetches skipped")
         return report
-    validators = {RESERVED_PATH: core.validate_reserved, MAINTAINERS_PATH: core.validate_maintainers,
-                  "registry/client.json": lambda data: core.validate_client(data, allow_local)}
+    validators = {RESERVED_PATH: core.validate_reserved, MAINTAINERS_PATH: core.validate_maintainers}
     for path, validator in validators.items():
         if path in changed:
             try:

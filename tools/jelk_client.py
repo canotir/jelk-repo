@@ -19,7 +19,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jelk_core as core  # noqa: E402
 
-SKILL_VERSION_RE = re.compile(r"^Skill version: (\S{1,40})$", re.MULTILINE)
 SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 MAX_SEARCH_RESULTS = 50
 
@@ -158,7 +157,8 @@ def cmd_resolve(registry, args):
 
 def cmd_fetch(registry, args):
     entry = resolve(registry, args.spec)
-    result = core.fetch_and_verify(entry, Path(args.work), registry.reserved, args.test_allow_local)
+    # Reserved names are a registry rule (checker). The registry owner may use them, for example for "jelk".
+    result = core.fetch_and_verify(entry, Path(args.work), None, args.test_allow_local)
     manifest = result["manifest"]
     out = {"name": entry["name"], "version": entry["version"], "verified": result["verified"],
            "kinds": entry["kinds"], "flags": entry["flags"], "license": entry["license"],
@@ -178,7 +178,7 @@ def cmd_fetch(registry, args):
         }
     if "skill" in parts:
         out["skill"] = {"name": parts["skill"]["name"], "file": str(Path(result["verified"]) / parts["skill"]["path"]),
-                        "sha256": entry["files"][parts["skill"]["path"]][len("sha256:"):]}
+                        "digest": entry["skill"]["digest"]}
     return out
 
 
@@ -206,81 +206,149 @@ def cmd_identify(registry, args):
         if core.path_problem(served) or not SHA256_HEX_RE.match(digest):
             raise core.JelkError(f"bad sha256 for {served!r}")
         live[served] = "sha256:" + digest
-    matches = []
+    matches = identify_files(registry, live)
+    for match in matches:
+        match["revoked"] = registry.revocation(match["name"], match["version"])
+    return {"matches": matches}
+
+
+STORE_SCHEMA = 1
+MAX_INSTALLED_ARTIFACTS = 500
+SLUG_RE = re.compile(r"^[0-9a-f-]{36}$")
+ARTIFACT_URL_RE = re.compile(r"^https://claude\.ai/artifact/[A-Za-z0-9]{1,40}$")
+META_VALUE_RE = re.compile(r"^([a-z][a-z0-9-]{1,39})@(\S{1,60})$")
+NOW_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+
+def find_skills(registry, root: Path) -> list[dict]:
+    """Installed skills of registry packages, found by normalized digest, else by skill name."""
+    by_digest, by_name = {}, {}
     for name, package in registry.packages.items():
         for version, entry in package["versions"].items():
-            artifact = entry.get("artifact")
-            if not artifact:
-                continue
-            expected = {core.served_path(artifact, path): entry["files"][path] for path in artifact["files"]}
-            if expected == live:
-                matches.append({"name": name, "version": version, "revoked": registry.revocation(name, version)})
-    return {"matches": matches}
+            if "skill" in entry:
+                by_digest[entry["skill"]["digest"]] = (name, version)
+                by_name.setdefault(entry["skill"]["name"], name)
+    found = []
+    if not root.exists():
+        return found
+    for path in sorted(root.glob("**/SKILL.md")):
+        data = path.read_bytes()
+        if len(data) > core.MAX_SKILL_SIZE_BYTES:
+            continue
+        fields, _ = core.split_skill(data.decode("utf-8", "replace"))
+        skill_name = (fields or {}).get("name", "")
+        match = by_digest.get(core.skill_digest(data))
+        if match:
+            name, version, status = match[0], match[1], "unchanged"
+        elif skill_name in by_name:
+            name, version, status = by_name[skill_name], None, "locally modified"
+        else:
+            continue
+        found.append({"skill": skill_name, "package": name, "version": version, "status": status,
+                      "revoked": registry.revocation(name, version) if version else None})
+    return found
 
 
 def cmd_skill_status(registry, args):
     root = Path(args.skills_root)
-    found = []
-    if not root.exists():
-        return {"available": False, "skills": []}
-    for path in sorted(root.glob("**/SKILL.md")):
-        data = path.read_bytes()[: core.MAX_SKILL_SIZE_BYTES + 1]
-        text = data.decode("utf-8", "replace")
-        lines = core.SKILL_LINE_RE.findall(text.replace("\r\n", "\n"))
-        if len(lines) != 1:
-            continue
-        name, version = lines[0]
-        package = registry.packages.get(name)
-        entry = package["versions"].get(version) if package else None
-        status = "unknown package"
-        if entry and "skill" in entry:
-            status = "unchanged" if core.sha256_hex(path.read_bytes()) == entry["files"][entry["skill"]["path"]] \
-                else "locally modified"
-        found.append({"skillFolder": path.parent.name, "package": name, "version": version, "status": status,
-                      "revoked": registry.revocation(name, version)})
-    return {"available": True, "skills": found}
+    return {"available": root.exists(), "skills": find_skills(registry, root)}
 
 
-def cmd_client(registry, args):
-    pin = core.load_json_file(registry.root / "registry" / "client.json")
-    core.validate_client(pin, args.test_allow_local)
-    installed = args.skill_version
-    if pin.get("version") is None:
-        return {"pin": pin, "status": "no release"}
-    if core.parse_semver(pin["version"]) is None or (installed and core.parse_semver(installed) is None):
-        raise core.JelkError("bad version in client.json or in the installed skill")
-    newer = installed is None or core.parse_semver(pin["version"]) > core.parse_semver(installed)
-    return {"pin": pin, "status": "update available" if newer else "current"}
+def identify_files(registry, live: dict) -> list[dict]:
+    """Package versions whose artifact files have exactly these served paths and hashes."""
+    matches = []
+    for name, package in registry.packages.items():
+        for version, entry in package["versions"].items():
+            artifact = entry.get("artifact")
+            if artifact and {core.served_path(artifact, path): entry["files"][path]
+                             for path in artifact["files"]} == live:
+                matches.append({"name": name, "version": version})
+    return matches
 
 
-def cmd_fetch_client(registry, args):
-    pin = core.load_json_file(registry.root / "registry" / "client.json")
-    core.validate_client(pin, args.test_allow_local)
-    if pin.get("version") is None:
-        raise core.JelkError("client.json has no release")
-    work = Path(args.work) / f"jelk-client-{pin['version']}"
-    if work.exists():
-        raise core.JelkError(f"{work} exists already. Use a new folder.")
-    core.fetch_commit(pin["repo"], pin["commit"], work / "git", args.test_allow_local)
-    if core.remote_tag_commit(pin["repo"], pin["tag"], args.test_allow_local) != pin["commit"]:
-        raise core.JelkError("client tag does not point at the pinned commit")
-    out = {}
-    for path, digest in pin["files"].items():
-        if core.path_problem(path):
-            raise core.JelkError(f"client.json: bad path {path!r}")
-        data = core.read_blob(work / "git", pin["commit"], path)
-        if core.sha256_hex(data) != digest:
-            raise core.JelkError(f"{path}: hash does not match client.json")
-        target = work / "verified" / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-        out[path] = str(target)
-    skill_text = (work / "verified" / "skill/jelk/SKILL.md").read_text(encoding="utf-8") \
-        if "skill/jelk/SKILL.md" in out else ""
-    match = SKILL_VERSION_RE.search(skill_text)
-    if not match or match.group(1) != pin["version"]:
-        raise core.JelkError("skill text has no 'Skill version' line that matches client.json")
-    return {"version": pin["version"], "files": out}
+def cmd_self(registry, args):
+    """Compare the running jelk skill with the newest jelk package (self-update)."""
+    if "jelk" not in registry.packages:
+        return {"status": "no jelk package"}
+    newest, note = registry.newest("jelk")
+    if newest is None:
+        return {"status": "no release", "note": note}
+    installed = core.parse_semver(args.skill_version)
+    if installed is None:
+        raise core.JelkError("bad skill version")
+    newer = core.parse_semver(newest["version"]) > installed
+    return {"status": "update available" if newer else "current", "newest": newest["version"]}
+
+
+def cmd_store_state(registry, args):
+    """Build the document that the skill writes to `jelk/state` of each jelk store page.
+
+    Input file (written by the skill from list_artifacts and list_files):
+    {"artifacts": [{"slug": str, "title": str, "url": str, "files": {served path: sha256 hex},
+                    "metaTag": "name@version" or null}]}
+    Every value is checked. Text is stored as data only.
+    """
+    if not NOW_UTC_RE.match(args.now_utc):
+        raise core.JelkError("--now-utc must be YYYY-MM-DDTHH:MM:SSZ")
+    data = core.load_json_file(Path(args.artifacts))
+    items = data.get("artifacts") if isinstance(data, dict) else None
+    if not isinstance(items, list) or len(items) > MAX_INSTALLED_ARTIFACTS:
+        raise core.JelkError(f"artifacts file: needs {{'artifacts': [...]}} with at most {MAX_INSTALLED_ARTIFACTS} items")
+    installed = {name: [] for name in registry.packages}
+    for item in items:
+        if not isinstance(item, dict):
+            raise core.JelkError("artifacts file: each item must be an object")
+        slug, url, title = item.get("slug"), item.get("url"), item.get("title")
+        if not (isinstance(slug, str) and SLUG_RE.match(slug)):
+            raise core.JelkError("artifacts file: bad slug")
+        if not (isinstance(url, str) and ARTIFACT_URL_RE.match(url)):
+            raise core.JelkError("artifacts file: bad url")
+        title = title[:120] if isinstance(title, str) else ""
+        files = item.get("files") or {}
+        if not isinstance(files, dict):
+            raise core.JelkError("artifacts file: files must be an object")
+        live = {}
+        for path, digest in files.items():
+            if core.path_problem(path) or not (isinstance(digest, str) and SHA256_HEX_RE.match(digest)):
+                raise core.JelkError("artifacts file: bad file path or sha256")
+            live[path] = "sha256:" + digest
+        matches = identify_files(registry, live) if live else []
+        if matches:
+            name, version, state = matches[0]["name"], matches[0]["version"], "unchanged"
+        else:
+            tag = item.get("metaTag")
+            match = META_VALUE_RE.match(tag) if isinstance(tag, str) else None
+            if not match or match.group(1) not in registry.packages or core.parse_semver(match.group(2)) is None:
+                continue
+            name, version = match.group(1), match.group(2)
+            if version not in registry.packages[name]["versions"]:
+                state = "not in registry"
+            else:
+                state = "locally modified" if live else "version unknown"
+        installed[name].append({"kind": "artifact", "title": title, "url": url, "slug": slug, "version": version,
+                                "state": state, "revoked": bool(registry.revocation(name, version))})
+    for skill in find_skills(registry, Path(args.skills_root)):
+        installed[skill["package"]].append({"kind": "skill", "title": skill["skill"], "version": skill["version"],
+                                            "state": skill["status"], "revoked": bool(skill["revoked"])})
+    packages = []
+    for name in sorted(registry.packages):
+        summary = registry.summary(name)
+        newest = summary["newest"]
+        latest = registry.packages[name]["versions"].get(newest) if newest else None
+        for copy in installed[name]:
+            current = core.parse_semver(copy["version"]) if copy["version"] else None
+            copy["updateAvailable"] = bool(newest and current and core.parse_semver(newest) > current)
+        packages.append({
+            "name": name, "description": summary["description"] or "", "newest": newest,
+            "newestNote": summary["newestNote"], "kinds": latest["kinds"] if latest else [],
+            "license": latest["license"] if latest else "", "owner": summary["owner"],
+            "homepage": (latest or {}).get("homepage", ""), "flags": latest["flags"] if latest else [],
+            "versions": [item["version"] for item in summary["versions"]],
+            "revokedVersions": [item["version"] for item in summary["versions"] if item["revoked"]],
+            "installed": installed[name],
+        })
+    return {"document": {"schema": STORE_SCHEMA, "updatedUtc": args.now_utc,
+                         "registryCommit": registry_commit(registry.root), "packages": packages}}
 
 
 def main(argv=None) -> int:
@@ -302,12 +370,15 @@ def main(argv=None) -> int:
     sub.add_parser("revocation").add_argument("spec")
     sub.add_parser("identify").add_argument("--file", action="append", required=True, metavar="PATH=SHA256")
     sub.add_parser("skill-status").add_argument("--skills-root", required=True)
-    sub.add_parser("client").add_argument("--skill-version")
-    sub.add_parser("fetch-client").add_argument("--work", required=True)
+    sub.add_parser("self").add_argument("--skill-version", required=True)
+    store = sub.add_parser("store-state")
+    store.add_argument("--artifacts", required=True, help="JSON file with the artifacts that the skill found")
+    store.add_argument("--skills-root", required=True)
+    store.add_argument("--now-utc", required=True, help="ISO 8601 UTC, for example 2026-11-27T16:00:00Z")
     args = parser.parse_args(argv)
     commands = {"index": cmd_index, "search": cmd_search, "info": cmd_info, "resolve": cmd_resolve,
                 "fetch": cmd_fetch, "rehash": cmd_rehash, "revocation": cmd_revocation, "identify": cmd_identify,
-                "skill-status": cmd_skill_status, "client": cmd_client, "fetch-client": cmd_fetch_client}
+                "skill-status": cmd_skill_status, "self": cmd_self, "store-state": cmd_store_state}
     try:
         registry = Registry(Path(args.registry), Path(args.revoked) if args.revoked else None, args.test_allow_local)
         result = commands[args.command](registry, args)

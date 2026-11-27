@@ -9,7 +9,7 @@ A jelk package can contain an artifact (a page), a skill, automations (scheduled
 
 This repository is the registry. It lists the trusted packages.
 Each version entry pins the package repository, the tag, the commit and the SHA-256 hash of each file.
-The jelk skill lives in the repository `canotir/jelk`. The file `registry/client.json` pins the skill release.
+The jelk skill and the jelk store page live in the repository `canotir/jelk`. They are the registry package `jelk`.
 
 Status: private. Only the owner and invited contacts use it.
 
@@ -43,13 +43,11 @@ Add a package version:
 
 See `docs/spec.md` for the full specification.
 
-## CI
+## Demo status
 
-The workflow `.github/workflows/check.yml` runs the checker from the base branch with a read-only token.
-
-- Bootstrap: the first pull request that adds `tools/` fails, because `main` has no checker yet. The owner merges that pull request after a local test run.
-- Make the check `jelk-check` required in the branch ruleset of `main`.
-- Package repositories must be readable by the workflow token. For a private package repository, this needs an extra read token. This is not solved yet.
+- No CI. Run `python3 tools/jelk_check.py --base <main checkout> --pr <branch checkout> --author-id <id> --author-login <login>` by hand.
+- Packages: `jelk` (skill and store page), `mini-code` 0.6.0, `mini-spice` 0.1.0. Mini Code and Mini Spice use registry-side manifests (`registry/manifests/`).
+- Make an entry for a registry-side package: `python3 tools/jelk_entry.py --repo <url> --tag vX.Y.Z --manifest registry/manifests/<name>-<version>.json --out registry/packages`.
 
 ## Tests
 

@@ -1,0 +1,18 @@
+{
+  "jelk": 1,
+  "name": "mini-code",
+  "version": "0.6.0",
+  "description": "A single-file code editor that you and Claude share, with comments, history and changesets.",
+  "license": "MIT",
+  "homepage": "https://github.com/canotir/mini-code-editor",
+  "parts": {
+    "artifact": {
+      "entry": "index.html",
+      "files": ["index.html"],
+      "capabilities": {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}},
+      "connectors": [],
+      "claudeDocs": ["docs/claude-integration.md"]
+    },
+    "skill": {"name": "mini-code", "path": "skills/mini-code/SKILL.md"}
+  }
+}

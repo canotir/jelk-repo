@@ -35,6 +35,11 @@ Both jelk repositories are private. A user must have read access and a GitHub co
 | S6 | jelk reads installed skill text from `~/.claude/skills/synced/*/<name>/SKILL.md` where this folder exists. | M1 test in a Claude Code based chat. Other surfaces: "version unknown". |
 | S7 | Postponed until a public launch: account hardening (P3), signed checkpoints (P4), public registry (P7), backup revoker. | Owner decision: private use. |
 | S8 | Automations move to jelk 0.2. | Milestone M6. |
+| S9 | Demo mode: no CI. The owner runs `jelk_check.py` by hand. | Owner decision 2026-11-27. |
+| S10 | Registry-side packages: an entry can carry the manifest itself (`registry/manifests/` holds the source). The package repository then needs no `jelk.json`, no meta tag and no `Jelk-package` line. `tag` is optional; the commit pin and the file hashes stay. | Owner decision: package repositories stay unchanged. |
+| S11 | Skills are identified by a normalized digest (`entry.skill.digest`): name, description and body, without quote and line-end differences. | Live test: a saved skill differs in bytes from its source. |
+| S12 | `client.json` is removed. jelk is the package `jelk` (skill and store page). The name `jelk` is reserved; only the registry owner uses it. P1 does not apply to the package `jelk`. | Self-update is a normal package update. |
+| S13 | The jelk store page reads the document `jelk/state` from its database. The skill writes it with the output of `jelk_client.py store-state` on each command. | Owner request 2026-11-27. |
 
 ## 3 Package format
 

@@ -1,0 +1,18 @@
+{
+  "jelk": 1,
+  "name": "mini-spice",
+  "version": "0.1.0",
+  "description": "A single-file schematic editor with SPICE netlists that you and Claude share.",
+  "license": "MIT",
+  "homepage": "https://github.com/canotir/mini-spice-editor",
+  "parts": {
+    "artifact": {
+      "entry": "artifact/index.html",
+      "files": ["artifact/index.html"],
+      "capabilities": {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}, "user": {}},
+      "connectors": [],
+      "claudeDocs": ["claude/netlist.py"],
+      "dataNotes": "claude/data-notes.md"
+    }
+  }
+}
