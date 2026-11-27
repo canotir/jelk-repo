@@ -2,16 +2,36 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-## Purpose
+jelk is a package manager for Claude. It runs as a Claude skill in a claude.ai chat. A jelk package has a page (an artifact), a skill, or both.
 
-jelk is a package manager for Claude. It runs as a Claude skill in a claude.ai chat.
-A jelk package can contain an artifact (a page), a skill, automations (scheduled task templates), or a bundle of these parts.
+This repository is the registry. It lists the trusted packages and pins each version by commit and the SHA-256 hash of each file. It also holds the tools that the jelk skill runs to verify a package before Claude uses it.
 
-This repository is the registry. It lists the trusted packages.
-Each version entry pins the package repository, the tag, the commit and the SHA-256 hash of each file.
-The jelk skill and the jelk page live in the repository `canotir/jelk`. They are the registry package `jelk`.
+The jelk skill and the jelk page are in the repository `canotir/jelk`. To install jelk, use the one-prompt installer in the README of that repository.
 
-Status: private. Only the owner and invited contacts use it.
+Status: private, demo. Only the owner and invited contacts use it.
+
+## Packages
+
+| Package | Version | Parts | Source |
+|---|---|---|---|
+| `jelk` | 0.1.0 | page, skill | `canotir/jelk` |
+| `mini-code` | 0.6.0 | page, skill | `canotir/mini-code-editor`, tag `v0.6.0` |
+| `mini-spice` | 0.1.0 | page | `canotir/mini-spice-editor`, commit `b51f4c8` |
+
+All three are registry-side packages: their manifests are in `registry/manifests/`, and their repositories need no jelk files.
+
+## Structure
+
+| Path | Content |
+|---|---|
+| `registry/packages/<name>/` | `package.json` (owner, repository, status) and one `<version>.json` for each version. |
+| `registry/manifests/` | Manifests of registry-side packages. |
+| `registry/revoked.json` | Revoked packages and versions. jelk reads this file on each command. |
+| `registry/reserved.json`, `registry/maintainers.json` | Reserved names, registry owner. |
+| `tools/` | `jelk_core.py` (rules, fetch, verification), `jelk_entry.py` (make an entry), `jelk_check.py` (check a change), `jelk_client.py` (commands for the skill). |
+| `schemas/` | JSON schemas. They document the formats; the tools implement the rules. |
+| `tests/` | Unit tests. |
+| `docs/spec.md` | The specification. |
 
 ## Setup
 
@@ -19,35 +39,34 @@ Status: private. Only the owner and invited contacts use it.
 2. Install git 2.30 or newer.
 3. Clone this repository.
 
-## Use
+## Add a package version
 
-Make a version entry for a tagged package release:
+1. Write the manifest to `registry/manifests/<name>-<version>.json` (registry-side package), or add `jelk.json` to the package repository.
+2. Make the entry. Use the tag of the release, or the commit if the release has no tag:
 
-```sh
-python3 tools/jelk_entry.py --repo https://github.com/<owner>/<repo> --tag v1.2.3 --out registry/packages
-```
+   ```sh
+   python3 tools/jelk_entry.py --repo https://github.com/<owner>/<repo> --tag vX.Y.Z \
+       --manifest registry/manifests/<name>-<version>.json --out registry/packages
+   python3 tools/jelk_entry.py --repo https://github.com/<owner>/<repo> --commit <sha> \
+       --manifest registry/manifests/<name>-<version>.json --out registry/packages
+   ```
 
-Check a pull request checkout against the base branch:
+   For a package with `jelk.json`, leave out `--manifest`. A new package also needs `registry/packages/<name>/package.json`.
+3. Examine the `flags` in the new entry. Each flag is a risk to examine.
+4. Run the tests and the checker on a checkout of `main` and a checkout of your branch:
 
-```sh
-python3 base/tools/jelk_check.py --base base --pr pr
-```
+   ```sh
+   python3 -m unittest discover -s tests -v
+   python3 tools/jelk_check.py --base <main checkout> --pr <branch checkout> --author-id <id> --author-login <login>
+   ```
 
-Add a package version:
+5. Commit. The owner merges into `main`. jelk reads only `main`.
 
-1. Create the tag `vX.Y.Z` in the package repository.
-2. Run `jelk_entry.py` for that tag.
-3. Open a pull request with the new files in `registry/packages/<name>/`.
-4. Wait for the CI check and the Claude review.
-5. The owner merges the pull request.
+Do not change an entry after the merge. Add a new version instead.
 
-See `docs/spec.md` for the full specification.
+## Revoke a version
 
-## Demo status
-
-- No CI. Run `python3 tools/jelk_check.py --base <main checkout> --pr <branch checkout> --author-id <id> --author-login <login>` by hand.
-- Packages: `jelk` (skill and jelk page), `mini-code` 0.6.0, `mini-spice` 0.1.0. Mini Code and Mini Spice use registry-side manifests (`registry/manifests/`).
-- Make an entry for a registry-side package: `python3 tools/jelk_entry.py --repo <url> --tag vX.Y.Z --manifest registry/manifests/<name>-<version>.json --out registry/packages`.
+Add an item to `registry/revoked.json` (`name`, `version` or `*`, `reason`, `date`, `remove`) and merge into `main`. jelk reports the revocation on the next command and does not install the version.
 
 ## Tests
 
@@ -55,7 +74,7 @@ See `docs/spec.md` for the full specification.
 python3 -m unittest discover -s tests -v
 ```
 
-The tests build fixture packages as local git repositories in a temporary folder. They need no network.
+The tests make fixture packages as local git repositories in a temporary folder. They need no network.
 
 ## License
 

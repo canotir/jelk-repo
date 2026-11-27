@@ -4,18 +4,13 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 
 ## Unreleased
 
-- Pin jelk 0.1.0 with the skill at `skill/SKILL.md`.
+First version (0.1.0).
 
-- Keep all agent rules in `CLAUDE.md`, as in the Mini Code repository. Remove `GLOBAL_AGENTS.md` and `AGENTS.md`.
-
-- Rename the copy state "locally modified" to "edited". Pin the new jelk page.
-
-- Demo setup: remove CI; add registry-side manifests, optional tags, skill digests, the `page-state` and `self` commands; remove `client.json`.
-- Rename the store page to "jelk page" and `store-state` to `page-state`.
-- Add the packages `jelk` 0.1.0, `mini-code` 0.6.0 and `mini-spice` 0.1.0.
-- Add the repository files (README, CLAUDE, NOTICE, CHANGELOG).
-- Add the specification 0.1 (`docs/spec.md`), the schemas and the registry data files.
-- Add `tools/jelk_core.py`, `jelk_entry.py`, `jelk_check.py` (C1 to C13, C15) and `jelk_client.py`.
-- Add unit tests with fixture packages (`tests/test_jelk.py`).
-- Apply the findings of the clean-subagent review (2026-11-27): `pull_request_target`, pipefail, skill frontmatter check, owner login check, more C12 scope, input validation.
-- Add the CI workflow `.github/workflows/check.yml`. The checker runs from the base branch.
+- Registry with the packages `jelk` 0.1.0, `mini-code` 0.6.0 and `mini-spice` 0.1.0. All three are registry-side packages (`registry/manifests/`).
+- `tools/jelk_core.py`: rules, fetch and verification. Entries pin the commit and the SHA-256 of each file; the tag is optional. Symlinks, submodules, executables and LFS pointers are rejected. Skills have a normalized digest.
+- `tools/jelk_entry.py`: makes an entry from a tag or a commit, with a repository manifest or a registry-side manifest.
+- `tools/jelk_check.py`: checks C1 to C13 and C15 for a change to the registry. The registry owner may use reserved names.
+- `tools/jelk_client.py`: the commands for the jelk skill, including `page-state` for the jelk page and `self` for the self-update check.
+- 58 unit tests with fixture packages. No network access.
+- Specification `docs/spec.md` and JSON schemas.
+- No CI (demo mode). All agent rules in `CLAUDE.md`, as in the Mini Code repository.

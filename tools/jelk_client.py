@@ -384,7 +384,8 @@ def main(argv=None) -> int:
     try:
         registry = Registry(Path(args.registry), Path(args.revoked) if args.revoked else None, args.test_allow_local)
         result = commands[args.command](registry, args)
-        result.update({"ok": True, "registryCommit": registry_commit(Path(args.registry)),
+        result.update({"ok": True, "toolsVersion": core.CORE_VERSION,
+                       "registryCommit": registry_commit(Path(args.registry)),
                        "registryErrors": registry.errors})
         code = 0
     except (core.JelkError, OSError, KeyError) as error:

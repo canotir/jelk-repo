@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Deterministic checks C1 to C15 for a registry pull request.
+"""Deterministic checks C1 to C15 for a change to the registry (docs/spec.md section 6).
 
-Usage (CI):
-    python3 base/tools/jelk_check.py --base base --pr pr --author-id <numeric GitHub id>
+Usage:
+    python3 tools/jelk_check.py --base <main checkout> --pr <branch checkout> \
+        --author-id <numeric GitHub id> --author-login <login>
 
-`base` is a checkout of the base branch. This file must run from there.
-`pr` is a checkout of the pull request. The checker reads it only as data:
+`base` is a checkout of `main`. Run this file from a trusted checkout.
+`pr` is a checkout of the branch to check. The checker reads it only as data:
 it never imports, installs or runs anything from `pr` or from a package.
 
 Output: a JSON report on stdout and a short text on stderr.
@@ -149,7 +150,8 @@ def check_package(name, paths, base_files, pr_files, author_id, author_login, is
 
     base_record = load_from(base_files, record_path, "package.json") if record_path in base_files else None
     if base_record is None:
-        problem = core.name_problem(name, reserved)
+        # The registry owner may use reserved names (for example the package "jelk").
+        problem = core.name_problem(name, None if is_owner else reserved)
         if problem:
             report.block("C10", problem)
             return
@@ -166,7 +168,7 @@ def check_package(name, paths, base_files, pr_files, author_id, author_login, is
 
     new_versions = [path for path in paths if path != record_path and path in pr_files]
     for path in new_versions:
-        check_version(name, path, record, base_files, pr_files, reserved, report, allow_local)
+        check_version(name, path, record, base_files, pr_files, None if is_owner else reserved, report, allow_local)
 
 
 def check_similar_names(name, base_files, reserved, report):

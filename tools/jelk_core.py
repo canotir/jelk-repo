@@ -1,6 +1,6 @@
 """Shared rules, fetch and verification for jelk.
 
-The checker (CI), the entry tool and the client use this module.
+The checker, the entry tool and the client use this module.
 It uses only the Python standard library. See docs/spec.md for the rules.
 
 Security model: every value from a registry file, a manifest or a package

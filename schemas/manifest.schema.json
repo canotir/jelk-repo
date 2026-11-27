@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "jelk/manifest-1",
-  "title": "jelk.json (schema 1). The checker implements docs/spec.md section 3; this file documents it.",
+  "title": "Manifest (jelk.json or registry/manifests/<name>-<version>.json). See docs/spec.md section 2.2. The tools implement the rules; this file documents them.",
   "type": "object",
   "additionalProperties": false,
   "required": ["jelk", "name", "version", "description", "license", "parts"],

@@ -418,6 +418,15 @@ class CheckerTests(FixtureTest):
         result = self.run_check(self.pr_with([self.entry], [record_for(self.repo)]))
         self.assertTrue(result["ok"], result)
 
+    def test_reserved_name_only_for_owner(self):
+        repo = self.fx.package_repo(package_files("jelk"))
+        entry = jelk_entry.build_entry(str(repo), "v1.0.0", None, allow_local=True)
+        pr = self.pr_with([entry], [record_for(repo, "jelk")])
+        self.assertTrue(self.run_check(pr)["ok"], self.run_check(pr))
+        pr = self.pr_with([entry], [record_for(repo, "jelk", owner_id=OTHER_ID)])
+        result = self.run_check(pr, author_id=OTHER_ID)
+        self.assertTrue(any(block.startswith("C10") for block in result["blocks"]), result)
+
     def test_new_package_by_other_author(self):
         pr = self.pr_with([self.entry], [record_for(self.repo, owner_id=OTHER_ID)])
         self.assertTrue(self.run_check(pr, OTHER_ID)["ok"])
