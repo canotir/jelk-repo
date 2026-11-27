@@ -18,7 +18,7 @@ Repositories:
 | Repository | Role |
 |---|---|
 | `canotir/jelk-repo` | Registry, schemas, tools, CI, tests, this specification. |
-| `canotir/jelk` | The jelk skill (`skill/jelk/SKILL.md`). Releases are tags `vX.Y.Z`. |
+| `canotir/jelk` | The jelk skill (`skill/SKILL.md`). Releases are tags `vX.Y.Z`. |
 | `<dev>/<repo>` | One package. Releases are tags `vX.Y.Z`. |
 
 Both jelk repositories are private. A user must have read access and a GitHub connection in the chat.

@@ -4,6 +4,8 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 
 ## Unreleased
 
+- Pin jelk 0.1.0 with the skill at `skill/SKILL.md`.
+
 - Keep all agent rules in `CLAUDE.md`, as in the Mini Code repository. Remove `GLOBAL_AGENTS.md` and `AGENTS.md`.
 
 - Rename the copy state "locally modified" to "edited". Pin the new jelk page.

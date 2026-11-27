@@ -12,6 +12,6 @@
       "capabilities": {"db": {"rules": [{"path": "", "read": "view", "write": "owner"}]}},
       "connectors": []
     },
-    "skill": {"name": "jelk", "path": "skill/jelk/SKILL.md"}
+    "skill": {"name": "jelk", "path": "skill/SKILL.md"}
   }
 }
