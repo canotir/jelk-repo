@@ -659,7 +659,7 @@ class ClientTests(FixtureTest):
         artifacts = self.fx.new_dir("in") / "artifacts.json"
         slug = "12345678-1234-1234-1234-123456789abc"
         artifacts.write_text(json.dumps({"artifacts": [
-            {"slug": slug, "title": "My demo", "url": "https://claude.ai/artifact/AbC123",
+            {"slug": slug, "title": "My demo", "url": "https://claude.ai/artifact/AbC123", "version": "1795853216-7dea",
              "files": {"index.html": page_sha, "app.js": js_sha}, "metaTag": None},
             {"slug": slug, "title": "Edited", "url": "https://claude.ai/artifact/AbC124",
              "files": {"index.html": "0" * 64}, "metaTag": "demo@1.1.0"},
@@ -673,9 +673,28 @@ class ClientTests(FixtureTest):
         self.assertEqual(code, 0, result)
         package = result["document"]["packages"][0]
         self.assertEqual(package["newest"], "1.1.0")
-        states = [(c["kind"], c["version"], c["state"], c["updateAvailable"]) for c in package["installed"]]
+        states = [(c["kind"], c["version"], c["state"], c.get("updateAvailable", False)) for c in package["installed"]]
         self.assertEqual(states, [("artifact", "1.0.0", "unchanged", True), ("artifact", "1.1.0", "edited", False),
                                   ("skill", "1.1.0", "unchanged", False)])
+        document = result["document"]
+        # Compact document: no unused fields, no false flags; the scan cache holds the versioned item only.
+        self.assertNotIn("versions", package)
+        self.assertNotIn("revoked", package["installed"][0])
+        self.assertEqual(document["scan"], [{"slug": slug, "version": "1795853216-7dea",
+                                             "files": {"index.html": page_sha, "app.js": js_sha}}])
+        # Second command: the cached entries give the same result as a full scan.
+        cached = [dict(entry, title="My demo", url="https://claude.ai/artifact/AbC123") for entry in document["scan"]]
+        cached.append({"slug": slug, "version": "1795853216-0000", "title": "Other", "url": "https://claude.ai/artifact/X1"})
+        artifacts.write_text(json.dumps({"artifacts": cached}))
+        again = self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root", str(skills),
+                          "--now-utc", "2026-11-27T16:00:00Z")[1]["document"]
+        self.assertEqual(again["packages"][0]["installed"][0]["state"], "unchanged")
+        self.assertEqual(again["scan"][1], {"slug": slug, "version": "1795853216-0000"})
+        artifacts.write_text(json.dumps({"artifacts": [{"slug": slug, "url": "https://claude.ai/artifact/A1",
+                                                        "version": "bad version!"}]}))
+        code, bad = self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",
+                              str(skills), "--now-utc", "2026-11-27T16:00:00Z")
+        self.assertEqual(bad["skipped"], [{"item": 0, "problem": "bad artifact version"}])
         artifacts.write_text(json.dumps({"artifacts": [{"slug": "bad", "url": "x", "files": {}}]}))
         code, result = self.call(registry, "page-state", "--artifacts", str(artifacts), "--skills-root",
                                  str(skills), "--now-utc", "2026-11-27T16:00:00Z")

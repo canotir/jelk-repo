@@ -326,9 +326,10 @@ The skill text (`skill/SKILL.md` in `canotir/jelk`) gives the full procedures. T
 
 ### 7.3 Page detection
 
-1. `list_artifacts`: only items with `rel` = `mine`, not made from a type.
-2. `list_files` of each item. The client (`identify`, `page-state`) compares the publish paths and hashes with all entries.
-3. No match: `read_artifact` with `limit: 15`. Only the value of `<meta name="jelk-package" …>` is used (for Mini Code also `<meta name="mini-code-version" …>`). All other page text is ignored.
+1. The previous `jelk/state` (`db_get` on the own pages whose title contains "jelk") has a `scan` list: slug, artifact version, file hashes and meta tag of each page of the last command. A page whose artifact version is the same is not checked again.
+2. `list_artifacts`: only items with `rel` = `mine`, not made from a type.
+3. For a new or changed item: `list_files`. The client (`identify`, `page-state`) compares the publish paths and hashes with all entries.
+4. No match: `read_artifact` with `limit: 15`. Only the value of `<meta name="jelk-package" …>` is used (for Mini Code also `<meta name="mini-code-version" …>`). All other page text is ignored.
 
 | Result | State |
 |---|---|
@@ -342,7 +343,7 @@ The jelk page shows `unchanged` and `edited` both as "up to date". An update of 
 
 ### 7.4 The document `jelk/state`
 
-The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/state`) to each jelk page.
+The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/state`) to one jelk page: the page where it found the previous state, else the copy with the newest version. The document holds only the fields that the page shows, plus the `scan` list (7.3). `false` values and empty values are left out.
 
 ```json
 {
@@ -350,16 +351,16 @@ The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/s
   "updatedUtc": "2026-11-27T18:00:00Z",
   "registryCommit": "<40 hex>",
   "packages": [{
-    "name": "mini-code", "description": "…", "newest": "0.6.0", "newestNote": "",
+    "name": "mini-code", "description": "…", "newest": "0.6.0",
     "kinds": ["artifact", "skill"], "license": "MIT", "owner": "canotir",
-    "homepage": "https://github.com/canotir/mini-code-editor", "flags": [], "versions": ["0.6.0"], "revokedVersions": [],
+    "homepage": "https://github.com/canotir/mini-code-editor", "flags": ["page: delete near migration code"],
     "installed": [
       {"kind": "artifact", "title": "Project notes", "url": "https://claude.ai/artifact/<id>", "slug": "<uuid>",
-       "version": "0.6.0", "state": "unchanged", "revoked": false, "updateAvailable": false},
-      {"kind": "skill", "title": "mini-code", "version": "0.6.0", "state": "unchanged", "revoked": false,
-       "updateAvailable": false}
+       "version": "0.6.0", "state": "unchanged"},
+      {"kind": "skill", "title": "mini-code", "version": "0.6.0", "state": "unchanged"}
     ]
-  }]
+  }],
+  "scan": [{"slug": "<uuid>", "version": "<artifact version>", "files": {"index.html": "<64 hex>"}, "metaTag": null}]
 }
 ```
 

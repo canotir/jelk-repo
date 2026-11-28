@@ -229,6 +229,7 @@ PAGE_SCHEMA = 1
 MAX_INSTALLED_ARTIFACTS = 500
 SLUG_RE = re.compile(r"^[0-9a-f-]{36}$")
 ARTIFACT_URL_RE = re.compile(r"^https://claude\.ai/artifact/[A-Za-z0-9_-]{1,64}$")
+ARTIFACT_VERSION_RE = re.compile(r"^[0-9A-Za-z._-]{1,64}$")
 META_VALUE_RE = re.compile(r"^([a-z][a-z0-9-]{1,39})@(\S{1,60})$")
 NOW_UTC_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
@@ -311,6 +312,12 @@ def artifact_item_problem(item) -> str | None:
     for path, digest in files.items():
         if core.path_problem(path) or not (isinstance(digest, str) and SHA256_HEX_RE.match(digest)):
             return "bad file path or sha256"
+    version = item.get("version")
+    if version is not None and not (isinstance(version, str) and ARTIFACT_VERSION_RE.match(version)):
+        return "bad artifact version"
+    tag = item.get("metaTag")
+    if tag is not None and not (isinstance(tag, str) and len(tag) <= 100):
+        return "bad metaTag"
     return None
 
 
@@ -330,6 +337,7 @@ def cmd_page_state(registry, args):
         raise core.JelkError(f"artifacts file: needs {{'artifacts': [...]}} with at most {MAX_INSTALLED_ARTIFACTS} items")
     installed = {name: [] for name in registry.packages}
     skipped = []
+    scan = []
     for index, item in enumerate(items):
         # A bad item is skipped and reported, so that one page cannot stop the whole state.
         problem = artifact_item_problem(item)
@@ -339,14 +347,24 @@ def cmd_page_state(registry, args):
         slug, url = item["slug"], item["url"]
         title = item["title"][:120] if isinstance(item.get("title"), str) else ""
         live = {path: "sha256:" + digest for path, digest in (item.get("files") or {}).items()}
+        scan_entry = {"slug": slug, "version": item["version"]} if item.get("version") else None
+        if scan_entry:
+            # Scan cache: the next command reuses the result of an artifact whose version is the same.
+            # A page without a package keeps only slug and version.
+            scan.append(scan_entry)
         matches = identify_files(registry, live) if live else []
         if matches:
             name, version, state = matches[0]["name"], matches[0]["version"], "unchanged"
+            if scan_entry:
+                scan_entry["files"] = dict(item.get("files") or {})
         else:
             tag = item.get("metaTag")
             match = META_VALUE_RE.match(tag) if isinstance(tag, str) else None
             if not match or match.group(1) not in registry.packages or core.parse_semver(match.group(2)) is None:
                 continue
+            if scan_entry:
+                scan_entry["files"] = dict(item.get("files") or {})
+                scan_entry["metaTag"] = tag
             name, version = match.group(1), match.group(2)
             if version not in registry.packages[name]["versions"]:
                 state = "not in registry"
@@ -364,20 +382,22 @@ def cmd_page_state(registry, args):
         summary = registry.summary(name)
         newest = summary["newest"]
         latest = registry.packages[name]["versions"].get(newest) if newest else None
+        copies = []
         for copy in installed[name]:
             current = core.parse_semver(copy["version"]) if copy["version"] else None
             copy["updateAvailable"] = bool(newest and current and core.parse_semver(newest) > current)
-        packages.append({
-            "name": name, "description": summary["description"] or "", "newest": newest,
-            "newestNote": summary["newestNote"], "kinds": latest["kinds"] if latest else [],
-            "license": latest["license"] if latest else "", "owner": summary["owner"],
-            "homepage": (latest or {}).get("homepage", ""), "flags": latest["flags"] if latest else [],
-            "versions": [item["version"] for item in summary["versions"]],
-            "revokedVersions": [item["version"] for item in summary["versions"] if item["revoked"]],
-            "installed": installed[name],
-        })
+            # Compact document: leave out false flags and empty values.
+            copies.append({key: value for key, value in copy.items() if value not in (False, None, "")})
+        record = {"name": name, "description": summary["description"] or "", "newest": newest,
+                  "kinds": latest["kinds"] if latest else [], "license": latest["license"] if latest else "",
+                  "owner": summary["owner"], "installed": copies}
+        if latest and latest.get("homepage"):
+            record["homepage"] = latest["homepage"]
+        if latest and latest["flags"]:
+            record["flags"] = latest["flags"]
+        packages.append(record)
     return {"skipped": skipped, "document": {"schema": PAGE_SCHEMA, "updatedUtc": args.now_utc,
-                         "registryCommit": registry_commit(registry.root), "packages": packages}}
+                         "registryCommit": registry_commit(registry.root), "packages": packages, "scan": scan}}
 
 
 def main(argv=None) -> int:
