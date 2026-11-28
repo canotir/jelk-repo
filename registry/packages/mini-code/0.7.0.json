@@ -1,0 +1,53 @@
+{
+  "name": "mini-code",
+  "version": "0.7.0",
+  "repo": "https://github.com/canotir/mini-code-editor",
+  "commit": "ed24d846ec0311c6432367d6d4aa9835c1b89284",
+  "files": {
+    "CHANGELOG.md": "sha256:05c97474a5d87e3a5952f786047d0e8544115a7e2953dea4bc0e6956ecb0210d",
+    "LICENSE": "sha256:0f48949d663353494c52430d229b8ba93435872fbd9b495a78ebff693d0a415f",
+    "docs/claude-integration.md": "sha256:4cfd7aefbad1c178eeeecabc9f42d10ae3bcca9d189f357fdcb55f6da6eebe09",
+    "docs/data-notes.md": "sha256:1875f71a0c90f7d1e5f6858b9a04d28e91154ee9782351ef1da4aec18964f831",
+    "index.html": "sha256:70652e65981346621b95f367e205cbc4de92ca81b22d32546c31ae192035062a",
+    "jelk.json": "sha256:acbf78de7ae240052f3a29c4065141e8f40d036dbb62b2ca3b71871e940ef866",
+    "skills/mini-code/SKILL.md": "sha256:d02f3f5d70337cadeefdfcf26899365e6bbb085d9374cda257c42070784424c1"
+  },
+  "kinds": [
+    "artifact",
+    "skill"
+  ],
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "",
+          "read": "view",
+          "write": "owner"
+        }
+      ]
+    },
+    "user": {}
+  },
+  "license": "MIT",
+  "description": "A single-file code editor that you and Claude share.",
+  "artifact": {
+    "entry": "index.html",
+    "files": [
+      "index.html"
+    ],
+    "claudeDocs": [
+      "docs/claude-integration.md"
+    ],
+    "dataNotes": "docs/data-notes.md"
+  },
+  "skill": {
+    "name": "mini-code",
+    "path": "skills/mini-code/SKILL.md",
+    "digest": "sha256:471e95c88cbd0255d0f189989ecb34061b452ae2a83a46a2c4e25dcc675c1d26"
+  },
+  "homepage": "https://github.com/canotir/mini-code-editor",
+  "flags": [
+    "page: delete near migration code",
+    "skill: contains URLs"
+  ]
+}
