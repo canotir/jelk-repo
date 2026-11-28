@@ -6,7 +6,7 @@ All dates are ISO 8601 (UTC). Newest version at the top.
 
 First version.
 
-- Registry with the packages `jelk` 0.1.0 (with `jelk.json`) and `mini-code` 0.6.0 (registry-side manifest in `registry/manifests/`). `mini-spice` comes after its release.
+- Registry with the packages `jelk` 0.1.0, `mini-code` 0.6.0 (registry-side manifest in `registry/manifests/`) and 0.7.0, and `mini-spice` 0.1.0. `jelk`, `mini-code` 0.7.0 and `mini-spice` 0.1.0 have their own `jelk.json` and pin a commit.
 - `tools/jelk_core.py`: rules, fetch and verification. Entries pin the commit and the SHA-256 of each file; the tag is optional. Symlinks, submodules, executables and LFS pointers are rejected. Skills have a normalized digest.
 - `tools/jelk_entry.py`: makes an entry from a tag or a commit, with a repository manifest or a registry-side manifest. `--allow-reserved` for the registry owner.
 - `tools/jelk_check.py`: checks C1 to C13 and C15 for a change to the registry. The registry owner may use reserved names.
