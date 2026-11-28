@@ -1,0 +1,55 @@
+{
+  "name": "mini-spice",
+  "version": "0.1.0",
+  "repo": "https://github.com/canotir/mini-spice-editor",
+  "commit": "11535af34ccd6c7dfa7c1cbb5f7f4b544aeb8016",
+  "files": {
+    "CHANGELOG.md": "sha256:8fa9a56bf2bd0e211e697cb69bc779643e4d1fc8bfb11543640c9a8839219936",
+    "LICENSE": "sha256:f8ea810f16800f946fb685f7387f42a22878a5e7acdf2a9a083df2f936f26571",
+    "artifact/index.html": "sha256:4e7acd8a879ca6a59f1c2e0248c04d586ce39dd3dea1e4582e5cd9be05c8f37d",
+    "claude/data-notes.md": "sha256:6db516702c402bdf2b70b244c41538c821522928f3013433803bf1df660438ea",
+    "claude/integration.md": "sha256:d569a6bdeaf90ed8d35dbdc2cb61b472bc85e80af26848495c45e0fa7041b7f9",
+    "claude/netlist.py": "sha256:14341a6fa31f77a39240a5c6ffa1f827138af836b4de26fe57603e4ab185de7d",
+    "jelk.json": "sha256:124f8bb48ef5c9e3f18815250074000279a377529d6572f4a5da944e70e91c04",
+    "skill/SKILL.md": "sha256:fa591677f6269c60b8a834291e04fd5901c6990cb69a564d58ed36b56be8e4a8"
+  },
+  "kinds": [
+    "artifact",
+    "skill"
+  ],
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "",
+          "read": "view",
+          "write": "owner"
+        }
+      ]
+    },
+    "user": {}
+  },
+  "license": "MIT",
+  "description": "A single-file schematic editor with SPICE netlists that you and Claude share.",
+  "artifact": {
+    "entry": "artifact/index.html",
+    "files": [
+      "artifact/index.html"
+    ],
+    "claudeDocs": [
+      "claude/integration.md",
+      "claude/netlist.py"
+    ],
+    "dataNotes": "claude/data-notes.md"
+  },
+  "skill": {
+    "name": "mini-spice",
+    "path": "skill/SKILL.md",
+    "digest": "sha256:5a55a9c203b42011e8cdde72d94ada52d3efe131297d98b1f3d5d57a37eb26fd"
+  },
+  "homepage": "https://github.com/canotir/mini-spice-editor",
+  "flags": [
+    "page: external URL www.w3.org",
+    "skill: contains URLs"
+  ]
+}
