@@ -326,7 +326,7 @@ The skill text (`skill/SKILL.md` in `canotir/jelk`) gives the full procedures. T
 
 ### 7.3 Page detection
 
-1. The previous `jelk/state` (`db_get` on the own pages whose title contains "jelk") has a `scan` list: slug, artifact version, file hashes and meta tag of each page of the last command. A page whose artifact version is the same is not checked again.
+1. The previous `jelk/state` (`db_get` on the own pages whose title contains "jelk") has a `scan` list: for each page of the last command its slug, artifact version, file hashes (if any) and meta tag (if any). A page whose artifact version is the same is not checked again; the client identifies it again from the cached values, so registry changes and revocations still take effect. An update calls `list_files` again for each selected copy before it publishes.
 2. `list_artifacts`: only items with `rel` = `mine`, not made from a type.
 3. For a new or changed item: `list_files`. The client (`identify`, `page-state`) compares the publish paths and hashes with all entries.
 4. No match: `read_artifact` with `limit: 15`. Only the value of `<meta name="jelk-package" …>` is used (for Mini Code also `<meta name="mini-code-version" …>`). All other page text is ignored.
@@ -343,7 +343,7 @@ The jelk page shows `unchanged` and `edited` both as "up to date". An update of 
 
 ### 7.4 The document `jelk/state`
 
-The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/state`) to one jelk page: the page where it found the previous state, else the copy with the newest version. The document holds only the fields that the page shows, plus the `scan` list (7.3). `false` values and empty values are left out.
+The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/state`) to one jelk page: the page where it found the previous state, else the copy with the newest version. The document holds only the fields that the page shows, plus the `scan` list (7.3). In the installed copies, `false` values and empty values are left out.
 
 ```json
 {
@@ -360,7 +360,8 @@ The skill writes the output of `page-state` with `db_write` (`set`, path `jelk/s
       {"kind": "skill", "title": "mini-code", "version": "0.6.0", "state": "unchanged"}
     ]
   }],
-  "scan": [{"slug": "<uuid>", "version": "<artifact version>", "files": {"index.html": "<64 hex>"}, "metaTag": null}]
+  "scan": [{"slug": "<uuid>", "version": "<artifact version>", "files": {"index.html": "<64 hex>"}},
+           {"slug": "<uuid>", "version": "<artifact version>", "files": {"index.html": "<64 hex>"}, "metaTag": "mini-code@0.6.0"}]
 }
 ```
 

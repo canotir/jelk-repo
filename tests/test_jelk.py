@@ -701,6 +701,30 @@ class ClientTests(FixtureTest):
         self.assertEqual(code, 0, result)
         self.assertEqual(result["skipped"], [{"item": 0, "problem": "bad slug"}])
 
+    def test_cached_tag_counts_after_registry_change(self):
+        repo, entries = self.versions_repo()
+        skills = self.fx.new_dir("skills")
+        artifacts = self.fx.new_dir("in") / "artifacts.json"
+        slug = "12345678-1234-1234-1234-123456789abc"
+        item = {"slug": slug, "version": "17-a", "title": "Copy", "url": "https://claude.ai/artifact/C1",
+                "files": {"index.html": "2" * 64}, "metaTag": "demo@1.0.0"}
+        artifacts.write_text(json.dumps({"artifacts": [item]}))
+        args = ["page-state", "--artifacts", str(artifacts), "--skills-root", str(skills), "--now-utc", "2026-11-28T09:00:00Z"]
+        # The registry does not know the package yet: the page is not listed, but the scan keeps its data.
+        empty = self.fx.registry()
+        first = self.call(empty, *args)[1]["document"]
+        self.assertEqual(first["scan"], [{"slug": slug, "version": "17-a", "files": {"index.html": "2" * 64},
+                                          "metaTag": "demo@1.0.0"}])
+        # Next command with the cached entry, after the package was added: the copy is listed.
+        cached = dict(first["scan"][0], title="Copy", url="https://claude.ai/artifact/C1")
+        artifacts.write_text(json.dumps({"artifacts": [cached]}))
+        full = self.fx.registry(entries, [record_for(repo)],
+                                {"revoked": [{"name": "demo", "version": "1.0.0", "reason": "Bad.", "date": "2026-11-28",
+                                              "remove": "Delete it."}]})
+        copy = self.call(full, *args)[1]["document"]["packages"][0]["installed"][0]
+        self.assertEqual((copy["version"], copy["state"], copy.get("revoked"), copy.get("updateAvailable")),
+                         ("1.0.0", "edited", True, True))
+
     def test_unchanged_part_gets_highest_version(self):
         repo = self.fx.package_repo(package_files())
         entries = [make_entry(repo)]

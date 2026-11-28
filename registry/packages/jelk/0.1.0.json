@@ -2,13 +2,13 @@
   "name": "jelk",
   "version": "0.1.0",
   "repo": "https://github.com/canotir/jelk",
-  "commit": "af02df7b7f118f2501da80c6e477f918a79ecf19",
+  "commit": "aa4337261a8da4445221abf55cbc5ce9b42f0ce8",
   "files": {
     "CHANGELOG.md": "sha256:a13f9174fa8d90de2af97105ea61fa1a88062dfcd25c5ed9ae73050c23847556",
     "LICENSE": "sha256:f8ea810f16800f946fb685f7387f42a22878a5e7acdf2a9a083df2f936f26571",
     "artifact/index.html": "sha256:500e94bb804e137e37a14df3649a1b636cb981e6188e7145146d6a5f1b828587",
     "jelk.json": "sha256:41f316c46512e0a1db9e65d41bc78ca96cd9a363242713a8e0238b20c3095c90",
-    "skill/SKILL.md": "sha256:2848dc6a3ef0a9aaf31f62ce8d50e9e2fd6b88eed6a2e6484698e0ea85e80ac3"
+    "skill/SKILL.md": "sha256:dc5bb7193d412d4f76c18afe54218dd8c7207dd7f240f184006a1dc6a1b682b2"
   },
   "kinds": [
     "artifact",
@@ -36,7 +36,7 @@
   "skill": {
     "name": "jelk",
     "path": "skill/SKILL.md",
-    "digest": "sha256:7792bc27a9e7e79e25f166369c0068cf47f11144a1a6639582ce5e078f2955c9"
+    "digest": "sha256:7d5c2a56dda799d56f028105dec45872af0b756e3e2660e6efda4f2321dbb7c9"
   },
   "homepage": "https://github.com/canotir/jelk",
   "flags": [

@@ -322,11 +322,12 @@ def artifact_item_problem(item) -> str | None:
 
 
 def cmd_page_state(registry, args):
-    """Build the document that the skill writes to `jelk/state` of each jelk page.
+    """Build the document that the skill writes to `jelk/state` of the jelk page.
 
     Input file (written by the skill from list_artifacts and list_files):
-    {"artifacts": [{"slug": str, "title": str, "url": str, "files": {served path: sha256 hex},
-                    "metaTag": "name@version" or null}]}
+    {"artifacts": [{"slug": str, "version": artifact version (optional), "title": str, "url": str,
+                    "files": {served path: sha256 hex}, "metaTag": "name@version" or null}]}
+    The output document has a `scan` list with slug, artifact version, files and metaTag of each versioned item.
     Every value is checked. Text is stored as data only.
     """
     if not NOW_UTC_RE.match(args.now_utc):
@@ -349,22 +350,23 @@ def cmd_page_state(registry, args):
         live = {path: "sha256:" + digest for path, digest in (item.get("files") or {}).items()}
         scan_entry = {"slug": slug, "version": item["version"]} if item.get("version") else None
         if scan_entry:
-            # Scan cache: the next command reuses the result of an artifact whose version is the same.
-            # A page without a package keeps only slug and version.
+            # Scan cache: the next command reuses the raw scan data of an artifact whose version is the same.
+            # The client identifies the page again on each command, so a registry change takes effect.
+            if item.get("files"):
+                scan_entry["files"] = dict(item["files"])
+            tag = item.get("metaTag")
+            if isinstance(tag, str) and META_VALUE_RE.match(tag):
+                scan_entry["metaTag"] = tag
             scan.append(scan_entry)
         matches = identify_files(registry, live) if live else []
         if matches:
             name, version, state = matches[0]["name"], matches[0]["version"], "unchanged"
-            if scan_entry:
-                scan_entry["files"] = dict(item.get("files") or {})
         else:
             tag = item.get("metaTag")
             match = META_VALUE_RE.match(tag) if isinstance(tag, str) else None
             if not match or match.group(1) not in registry.packages or core.parse_semver(match.group(2)) is None:
                 continue
-            if scan_entry:
-                scan_entry["files"] = dict(item.get("files") or {})
-                scan_entry["metaTag"] = tag
+
             name, version = match.group(1), match.group(2)
             if version not in registry.packages[name]["versions"]:
                 state = "not in registry"
@@ -387,7 +389,8 @@ def cmd_page_state(registry, args):
             current = core.parse_semver(copy["version"]) if copy["version"] else None
             copy["updateAvailable"] = bool(newest and current and core.parse_semver(newest) > current)
             # Compact document: leave out false flags and empty values.
-            copies.append({key: value for key, value in copy.items() if value not in (False, None, "")})
+            copies.append({key: value for key, value in copy.items() if value is not False and value is not None
+                           and value != ""})
         record = {"name": name, "description": summary["description"] or "", "newest": newest,
                   "kinds": latest["kinds"] if latest else [], "license": latest["license"] if latest else "",
                   "owner": summary["owner"], "installed": copies}
