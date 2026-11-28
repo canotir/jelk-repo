@@ -2,7 +2,7 @@
 
 > This content was generated with AI support (Claude, Anthropic) and subsequently checked and, where necessary, revised by a human. Examine it before use.
 
-Status: jelk 0.1.0 (demo, private use). Date: 2026-11-27 (UTC).
+Status: jelk 0.1.0 (demo, public repositories, made for the owner and trusted contacts). Date: 2026-11-28 (UTC).
 The key words "must", "must not" and "may" have their usual meaning. Sizes are in bytes (1 KiB = 1024 bytes, 1 MiB = 1024 KiB).
 
 ## 1 Overview
@@ -16,8 +16,8 @@ Automations (scheduled task templates) are planned for jelk 0.2. The jelk page a
 
 | Repository | Content |
 |---|---|
-| `canotir/jelk-repo` | The registry, the tools, the tests and this specification. Private. |
-| `canotir/jelk` | The package `jelk`: the jelk skill (`skill/SKILL.md`) and the jelk page (`artifact/index.html`). Private. |
+| `canotir/jelk-repo` | The registry, the tools, the tests and this specification. Public. |
+| `canotir/jelk` | The package `jelk`: the jelk skill (`skill/SKILL.md`) and the jelk page (`artifact/index.html`). Public. |
 | `<owner>/<repo>` | One package. The registry pins a commit of it. |
 
 The jelk skill clones the registry `main` branch on each command. It runs `tools/jelk_client.py` from that clone. The client verifies each package before Claude uses a file of it.
@@ -32,7 +32,7 @@ The jelk skill clones the registry `main` branch on each command. It runs `tools
 | jelk changes `<title>` and finds local edits by a version label. | jelk publishes the files byte for byte. It identifies a copy by the server hashes of its files (section 7.3). | Live test: `list_files` returns the SHA-256 of each file. |
 | A skill is identified by its `Jelk-package` line. | A skill is identified by a normalized digest (section 2.5). | Live test: a saved skill differs in bytes from its source. |
 | CI on each pull request. | No CI. The owner runs `jelk_check.py` by hand. | Demo mode. |
-| Account hardening, signed checkpoints, public registry, backup revoker. | Later, before a public launch. | Private use. |
+| Account hardening, signed checkpoints, backup revoker. | Later, before a wider launch. | Demo for the owner and trusted contacts. |
 
 ## 2 Packages
 
@@ -379,4 +379,4 @@ The client validates each input value (slug, URL, paths, hashes, meta tag). It s
 ## 8 Later
 
 - jelk 0.2: automations (plan v3 section 4.5), `remove`, `open`.
-- Public launch: CI, account hardening, signed checkpoints, a public registry, a backup revoker, community documents, the name check, an own accent color for the jelk page.
+- Wider launch: CI, account hardening, signed checkpoints, a backup revoker, community documents, the name check, an own accent color for the jelk page.

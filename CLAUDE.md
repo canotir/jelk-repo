@@ -47,4 +47,4 @@ None.
 ## Deviations
 - This repository has no GLOBAL_AGENTS.md and no separate AGENTS.md. All agent rules are in this file, as in the Mini Code repository (owner decision 2026-11-27).
 - Demo mode (owner decision 2026-11-27): no CI. The owner runs the checker by hand.
-- Private use (owner decision 2026-11-27): the repository stays private. Account hardening, signed checkpoints, a public registry and a backup revoker wait until a public launch.
+- Public repository (owner decision 2026-11-28): the repository is public. jelk 0.1 is still made for the owner and trusted contacts. CI, account hardening, signed checkpoints and a backup revoker wait until a wider launch.
