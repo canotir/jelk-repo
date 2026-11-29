@@ -1,0 +1,56 @@
+{
+  "name": "mini-ui",
+  "version": "0.1.0",
+  "repo": "https://github.com/canotir/mini-ui-designer",
+  "tag": "v0.1.0",
+  "commit": "867a07d5b1b014ecc7b1d477d3d3036daee5874e",
+  "files": {
+    "CHANGELOG.md": "sha256:1e8f056fa6ace018e1aa274ca981921a6ec5f16eaff54ba949b6384d836caa4c",
+    "LICENSE": "sha256:f8ea810f16800f946fb685f7387f42a22878a5e7acdf2a9a083df2f936f26571",
+    "artifact/index.html": "sha256:f1c27c915f2ea2a566f74785aa03e472cf5842bd532b1d0e39673b358c96c08a",
+    "claude/data-notes.md": "sha256:8309172bb5579e18ca581c26e9bccd2d34b8d48494096c9540c80c3b4afaa606",
+    "claude/integration.md": "sha256:fa03d6022a5e2456b2d331dbe46185fd6a1d34e71ac3612f16243b8b115a0eb1",
+    "claude/mui-export.js": "sha256:caed4e782a8d8ffa3f126e19016f94e1f1e7a2f90fbd0641f19e3a7c3db8c8a8",
+    "jelk.json": "sha256:224e4095677c4bd0b1f461cf483523217373780ca779b749044d35aa7cebade3",
+    "skill/SKILL.md": "sha256:4528dd8bacc470a793d53659a58a23a6a0064a169d79890328fcf9ea53fd63aa"
+  },
+  "kinds": [
+    "artifact",
+    "skill"
+  ],
+  "capabilities": {
+    "db": {
+      "rules": [
+        {
+          "path": "",
+          "read": "view",
+          "write": "owner"
+        }
+      ]
+    },
+    "user": {}
+  },
+  "license": "MIT",
+  "description": "A single-file UI designer that you and Claude share: multi-page layouts, one shared design, components, comments and preview.",
+  "artifact": {
+    "entry": "artifact/index.html",
+    "files": [
+      "artifact/index.html"
+    ],
+    "claudeDocs": [
+      "claude/integration.md",
+      "claude/mui-export.js"
+    ],
+    "dataNotes": "claude/data-notes.md"
+  },
+  "skill": {
+    "name": "mini-ui",
+    "path": "skill/SKILL.md",
+    "digest": "sha256:acb79a0e8df1f8c1c90e63b6177d3ce1ad80c873f160fb287cc4a0254423369e"
+  },
+  "homepage": "https://github.com/canotir/mini-ui-designer",
+  "flags": [
+    "page: external URL www.w3.org",
+    "skill: contains URLs"
+  ]
+}
