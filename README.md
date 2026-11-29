@@ -17,6 +17,7 @@ Status: demo. The repository is public. jelk 0.1 is made for the owner and trust
 | `jelk` | 0.1.0 | page, skill | `canotir/jelk` (has `jelk.json`) |
 | `mini-code` | 0.6.0, 0.7.0 | page, skill | `canotir/mini-code-editor`: 0.6.0 tag `v0.6.0`, 0.7.0 commit `ed24d84` (has `jelk.json`) |
 | `mini-spice` | 0.1.0 | page, skill | `canotir/mini-spice-editor`, commit `6858847` (has `jelk.json`) |
+| `mini-ui` | 0.1.0 | page, skill | `canotir/mini-ui-designer`, tag `v0.1.0`, commit `867a07d` (has `jelk.json`) |
 
 `mini-code` 0.6.0 is a registry-side entry: its manifest is in `registry/manifests/`. From 0.7.0, `mini-code` has its own `jelk.json`. `jelk` has its own `jelk.json` and distributes itself. Entries without a tag pin the commit; the tag is optional.
 
